@@ -18,9 +18,11 @@ public class RegisterUserRequest {
 	
 	@NotBlank
 	@Email
+	@Size(max = 150)
 	private String email;
 	
 	@NotBlank
+	@Size(max = 15)
 	private String phone;
 	
 	@NotBlank
