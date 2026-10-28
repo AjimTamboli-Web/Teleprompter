@@ -23,11 +23,16 @@ public class UserService {
 	private final PasswordEncoder passwordEncoder;
 	private final JwtService jwtService;
 
+	private final String dummyPasswordHash;
+	
 	public UserService(UserRepository repo, UserMapper mapper, PasswordEncoder passwordEncoder, JwtService jwtService) {
 		this.userMapper = mapper;
 		this.userRepo = repo;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtService = jwtService;
+
+		//A dummy hash has been generated once at startup.
+		this.dummyPasswordHash = passwordEncoder.encode("dummy-timing-attack-mitigation");
 	}
 
 	@Transactional
@@ -57,10 +62,14 @@ public class UserService {
 	@Transactional(readOnly = true)
 	public LoginResponse login(LoginRequest request) {
 
-		User user = userRepo.findByEmail(request.email()) // fail fast - no BCrypt call
-				.orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+		User user = userRepo.findByEmail(request.email()).orElse(null);
 
-		if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) { // fails slow - BCrypt runs
+//		he script will run even when the user is null, ensuring that the response time remains consistent.
+		String hashToVerify = (user != null) ? user.getPasswordHash() : dummyPasswordHash;
+		
+		boolean passwordHashMatches = passwordEncoder.matches(request.password(), hashToVerify);
+		
+		if (user == null || !passwordHashMatches) { // fails slow - BCrypt runs
 			throw new InvalidCredentialsException("Invalid email or password");
 		}
 
