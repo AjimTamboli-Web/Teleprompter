@@ -8,11 +8,18 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -20,40 +27,60 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 @Configuration
 public class SecurityConfig {
 
-//	 @Value("${jwt.secret}")
-//	private String jwtSecret; // jwt.secret is a Base64 String
+//	You can keep everything in a single, clean `SecurityConfig.java`—the code below neatly consolidates the
+//	`SecretKey`, `JwtEncoder`, `JwtDecoder`, `JwtAuthenticationConverter`, and `SecurityFilterChain` in one place.
 
 	@Bean
 	public PasswordEncoder passwordEncoder() {
-
 		return new BCryptPasswordEncoder();
-
 	}
 
-	// JwtEncoder is a third-party (NimbusJwtEncoder) object that's why we build
-	// using with bean annotation
+//	Making separate secret key for jwtEncoder and jwtDecoder so both can have SecretKey.
 	@Bean
-	public JwtEncoder jwtEncoder( @Value("${jwt.secret}") String jwtSecret) { // constructor injection rule follow
-		byte[] keyBytes = Base64.getDecoder().decode(jwtSecret); // We will extract the raw bytes by using this and
-		
-		if(keyBytes.length < 32) { // checking length with fail fast
-			throw new IllegalStateException("jwt.secret must decode to at least 32 bytes (256 bits) for HS256");
+	public SecretKey jwtSecretKey(@Value("${jwt.secret}") String base64Secret) {
+		byte[] keyBytes = Base64.getDecoder().decode(base64Secret);
+		if (keyBytes.length < 32) {
+			throw new IllegalStateException("jwt.secret must decode to at least 32 bytes (256 bits) for HS256.");
 		}
-		
-		SecretKey secretKey = new SecretKeySpec(keyBytes, "HmacSHA256"); // and then create a `SecretKeySpec(...,
-																			// "HmacSHA256")` to ensure we get a key of
-																			// at least 256 bits (32 bytes).
-		return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey));
+		return new SecretKeySpec(keyBytes, "HmacSHA256");
 	}
 
 	@Bean
-	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-		http.csrf(csrf -> csrf.disable()) // CSRF security disable for stateless REST API
-				.authorizeHttpRequests( // allowing all request for now (make public)
+	public JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
+		return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSecretKey));
+	}
 
-						auth -> auth.anyRequest().permitAll() // TODO: Replace with JWT authentication filter once
-																// implemented
-				);
+	@Bean
+	public JwtDecoder jwtDecoder(SecretKey jwtSecretKey) {
+		return NimbusJwtDecoder.withSecretKey(jwtSecretKey).macAlgorithm(MacAlgorithm.HS256).build();
+	}
+	
+//	 By default,Spring Security looks for a 'scope' claim in the token, but in our token,the claim is named 'role'.
+//		• If we don't create a converter, every user will end up with zero roles/authorities.
+	@Bean
+	public JwtAuthenticationConverter jwtAuthenticationConverter() {
+		JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
+		authoritiesConverter.setAuthoritiesClaimName("role");
+		authoritiesConverter.setAuthorityPrefix("ROLE_");
+
+		JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+		converter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
+		return converter;
+
+	}
+
+//	Removed `otherRequest().permitAll()` and implemented a new, secure chain.
+	@Bean
+	public SecurityFilterChain filterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter)
+			throws Exception {
+		http.csrf(csrf -> csrf.disable())
+				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+				.authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login")
+						.permitAll().requestMatchers(HttpMethod.GET, "/api/journeys").permitAll()
+						.requestMatchers("/error").permitAll().anyRequest().authenticated()
+
+				).oauth2ResourceServer(
+						oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
 
 		return http.build();
 	}
