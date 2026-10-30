@@ -23,6 +23,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.SecurityFilterChain;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import com.teleprompter.teleprompter.security.SecurityErrorHandler;
 
 @Configuration
 public class SecurityConfig {
@@ -71,16 +72,23 @@ public class SecurityConfig {
 
 //	Removed `otherRequest().permitAll()` and implemented a new, secure chain.
 	@Bean
-	public SecurityFilterChain filterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter)
-			throws Exception {
+	public SecurityFilterChain filterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
+											SecurityErrorHandler securityErrorHandler)throws Exception {
 		http.csrf(csrf -> csrf.disable())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-				.authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login")
-						.permitAll().requestMatchers(HttpMethod.GET, "/api/journeys").permitAll()
-						.requestMatchers("/error").permitAll().anyRequest().authenticated()
+				.authorizeHttpRequests(auth -> auth
+						.requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/journeys").permitAll()
+						.requestMatchers("/error").permitAll()
+						.requestMatchers("/api/admin/**").hasRole("ADMIN")
+						.anyRequest().authenticated()
 
 				).oauth2ResourceServer(
-						oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
+						oauth2 -> oauth2
+						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+						.authenticationEntryPoint(securityErrorHandler)
+						.accessDeniedHandler(securityErrorHandler)
+						);
 
 		return http.build();
 	}
