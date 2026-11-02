@@ -2,7 +2,7 @@ package com.teleprompter.teleprompter.dtos;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.UUID;
+
 
 import com.teleprompter.teleprompter.enums.TransportMode;
 
@@ -17,10 +17,8 @@ import lombok.Setter;
 @Getter  @Setter
 public class CreateJourneyRequest {
 
-	// TODO: Temporary scaffolding. Remove once JWT authentication is implemented.
+
 	// The travelerId must come from the authenticated principal to prevent IDOR / Broken Access Control vulnerabilities.
-	@NotNull
-	private UUID travelerId;
 	
 	@NotNull
 	private Long sourceCityId;

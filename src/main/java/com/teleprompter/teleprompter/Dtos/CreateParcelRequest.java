@@ -1,7 +1,7 @@
 package com.teleprompter.teleprompter.dtos;
 
 import java.math.BigDecimal;
-import java.util.UUID;
+
 
 import com.teleprompter.teleprompter.enums.ParcelCategory;
 
@@ -16,9 +16,7 @@ import lombok.Setter;
 @Getter @Setter
 public class CreateParcelRequest {
 
-	// TODO: Temporary scaffold for authentication bypass. Will move out of request body once JWT is active.
-	@NotNull
-	private UUID senderId;
+	
 	
 	@NotBlank
 	private String description;
