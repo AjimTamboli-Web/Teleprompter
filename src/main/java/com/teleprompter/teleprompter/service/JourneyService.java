@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,6 +23,7 @@ import com.teleprompter.teleprompter.enums.JourneyStatus;
 import com.teleprompter.teleprompter.enums.ParcelStatus;
 import com.teleprompter.teleprompter.enums.UserStatus;
 import com.teleprompter.teleprompter.exception.BusinessRuleViolationException;
+import com.teleprompter.teleprompter.exception.ForbiddenOperationException;
 import com.teleprompter.teleprompter.exception.ResourceNotFoundException;
 import com.teleprompter.teleprompter.repository.CityRepository;
 import com.teleprompter.teleprompter.repository.DeliveryRequestRepository;
@@ -49,8 +51,15 @@ public class JourneyService {
 		this.deliveryRequestRepository = deliveryRequestRepository;
 	}
 
+	private void verifyJourneyOwner(Journey journey, UUID currentUserId) {
+		if(!journey.getTraveler().getId().equals(currentUserId)) {
+			throw new ForbiddenOperationException("Only the journey's traveler can perform this action.");
+		}
+	}
+	
+	
 	@Transactional
-	public JourneyResponse publishJourney(CreateJourneyRequest request) {
+	public JourneyResponse publishJourney(UUID currentUserId,CreateJourneyRequest request) {
 
 		if (Objects.equals(request.getSourceCityId(), request.getDestinationCityId())) {
 			throw new BusinessRuleViolationException("Source and destination cities must be different.");
@@ -60,8 +69,8 @@ public class JourneyService {
 			throw new BusinessRuleViolationException("Arrival time must be strictly after the departure time.");
 		}
 
-		User traveler = userRepository.findById(request.getTravelerId())
-				.orElseThrow(() -> new ResourceNotFoundException("User", "id", request.getTravelerId()));
+		User traveler = userRepository.findById(currentUserId)
+				.orElseThrow(() -> new ResourceNotFoundException("User", "id", currentUserId));
 
 		if (traveler.getStatus() != UserStatus.ACTIVE) {
 			throw new BusinessRuleViolationException("Traveler account is not eligible to publish journeys.");
@@ -134,14 +143,12 @@ public class JourneyService {
 	}
 
 	@Transactional
-	public JourneyResponse cancelJourney(Long id) {
+	public JourneyResponse cancelJourney(Long id, UUID currentUserId) {
 
 		Journey journey = journeyRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Journey", "id", id));
 
-		/*
-		 * TODO : Owner check (only the journey's traveler may cancel) comes with JWT
-		 */
+		verifyJourneyOwner(journey, currentUserId); 
 
 //		ENUM state machine called
 		if (!journey.getStatus().canTransitionTo(JourneyStatus.CANCELLED)) {
@@ -170,11 +177,12 @@ public class JourneyService {
 	}
 
 	@Transactional
-	public JourneyResponse startJourney(Long id) {
+	public JourneyResponse startJourney(Long id, UUID currentUserId) {
 		Journey journey = journeyRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Journey", "id", id));
 
-		// TODO: Owner Check
+		verifyJourneyOwner(journey, currentUserId);
+		
 		if (!journey.getStatus().canTransitionTo(JourneyStatus.IN_PROGRESS)) {
 			throw new BusinessRuleViolationException("Invalid status transition.");
 		}
@@ -185,11 +193,11 @@ public class JourneyService {
 	}
 
 	@Transactional
-	public JourneyResponse completeJourney(Long id) {
+	public JourneyResponse completeJourney(Long id, UUID currentUserId) {
 		Journey journey = journeyRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Journey", "id", id));
 
-		// TODO: Owner Check
+		verifyJourneyOwner(journey, currentUserId);
 
 		// Check if any request is still ACCEPTED, PICKED_UP or IN_TRANSIT using our 'In' query.
 		boolean hasActiveRequest = deliveryRequestRepository.existsByJourneyIdAndStatusIn(id,
