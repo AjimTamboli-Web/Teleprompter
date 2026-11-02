@@ -1,12 +1,15 @@
 package com.teleprompter.teleprompter.controller;
 
 import java.net.URI;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,6 +23,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import com.teleprompter.teleprompter.dtos.CreateParcelRequest;
 import com.teleprompter.teleprompter.dtos.ParcelResponse;
 import com.teleprompter.teleprompter.dtos.UpdateParcelRequest;
+import com.teleprompter.teleprompter.security.SecurityUtils;
 import com.teleprompter.teleprompter.service.ParcelServiceImpl;
 
 import jakarta.validation.Valid;
@@ -41,9 +45,12 @@ public class ParcelController {
 	}
 	
 	@PostMapping
-	public ResponseEntity<ParcelResponse> createParcel(@Valid @RequestBody CreateParcelRequest request){
+	public ResponseEntity<ParcelResponse> createParcel( @AuthenticationPrincipal Jwt jwt,
+														@Valid @RequestBody CreateParcelRequest request){
 		
-	     ParcelResponse responseBody =	parcelService.createParcel(request);
+		 UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+	     ParcelResponse responseBody =	parcelService.createParcel(currentUserId,request);
 		
 	     URI location = ServletUriComponentsBuilder.fromCurrentRequest()
 	    		 .path("/{id}")
@@ -54,9 +61,11 @@ public class ParcelController {
 	}
 	
 	@GetMapping("/{id}")
-	public ResponseEntity<ParcelResponse> getParcelById(@PathVariable Long id){
+	public ResponseEntity<ParcelResponse> getParcelById(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt ){
 		
-		ParcelResponse responseBody	= parcelService.getParcelById(id);
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		ParcelResponse responseBody	= parcelService.getParcelById(id,currentUserId);
 		
 		return ResponseEntity.status(HttpStatus.OK).body(responseBody);
 	}
@@ -75,19 +84,24 @@ public class ParcelController {
 	}
 	
 	@PatchMapping("/{id}")
-	public ResponseEntity<ParcelResponse> updateParcel(@PathVariable Long id,
+	public ResponseEntity<ParcelResponse> updateParcel(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt,
 													  @Valid @RequestBody UpdateParcelRequest request){
 		
-		ParcelResponse responseBody = parcelService.updateParcel(id, request);
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		ParcelResponse responseBody = parcelService.updateParcel(id,currentUserId, request);
 		
 		return ResponseEntity.status(HttpStatus.OK).body(responseBody);
 		
 	}
 	
 	@PostMapping("/{id}/cancel")
-	public ResponseEntity<ParcelResponse> cancelParcel(@PathVariable Long id){
-		 // Decision applied: POST used for cancellation transition instead of misleading DELETE
-		ParcelResponse response = parcelService.cancelParcel(id);
+	public ResponseEntity<ParcelResponse> cancelParcel(@PathVariable Long id,  @AuthenticationPrincipal Jwt jwt){
+		
+		 UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		 
+		// Decision applied: POST used for cancellation transition instead of misleading DELETE
+		ParcelResponse response = parcelService.cancelParcel(id,currentUserId);
 		return ResponseEntity.ok(response);
 	}
 }
