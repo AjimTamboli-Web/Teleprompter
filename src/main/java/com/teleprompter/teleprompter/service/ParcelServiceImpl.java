@@ -20,6 +20,7 @@ import com.teleprompter.teleprompter.entity.User;
 import com.teleprompter.teleprompter.enums.DeliveryRequestStatus;
 import com.teleprompter.teleprompter.enums.ParcelStatus;
 import com.teleprompter.teleprompter.exception.BusinessRuleViolationException;
+import com.teleprompter.teleprompter.exception.ForbiddenOperationException;
 import com.teleprompter.teleprompter.exception.ResourceNotFoundException;
 import com.teleprompter.teleprompter.repository.CityRepository;
 import com.teleprompter.teleprompter.repository.DeliveryRequestRepository;
@@ -47,6 +48,12 @@ public class ParcelServiceImpl {
 		this.userRepo = userRepo;
 		this.cityRepo = cityRepo;
 		this.deliveryRequestRepository = deliveryRequestRepository;
+	}
+	
+	private void verifyParcelOwner(Parcel parcel, UUID currentUserId) {
+		if(parcel.getSender().getId().equals(currentUserId)) {
+			throw new ForbiddenOperationException("Only the parcel's sender can perform this action");
+		}
 	}
 
 	@Transactional // Ensures the entire creation process runs inside a database transaction boundary
