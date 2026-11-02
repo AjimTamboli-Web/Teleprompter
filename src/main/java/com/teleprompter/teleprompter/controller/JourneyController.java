@@ -2,12 +2,15 @@ package com.teleprompter.teleprompter.controller;
 
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,6 +22,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.teleprompter.teleprompter.dtos.CreateJourneyRequest;
 import com.teleprompter.teleprompter.dtos.JourneyResponse;
+import com.teleprompter.teleprompter.security.SecurityUtils;
 import com.teleprompter.teleprompter.service.JourneyService;
 
 import jakarta.validation.Valid;
@@ -40,9 +44,12 @@ public class JourneyController {
 	}
 
 	@PostMapping
-	public ResponseEntity<JourneyResponse> publishJourney(@Valid @RequestBody CreateJourneyRequest request) {
+	public ResponseEntity<JourneyResponse> publishJourney(@AuthenticationPrincipal Jwt jwt,
+														@Valid @RequestBody CreateJourneyRequest request) {
 
-		JourneyResponse responseBody = journeyService.publishJourney(request);
+		UUID currentUserId = SecurityUtils.extractUserId(jwt); // to get owners id from token 
+		
+		JourneyResponse responseBody = journeyService.publishJourney(currentUserId,request);
 
 		URI location = ServletUriComponentsBuilder.fromCurrentRequest() // starts from the URL of this POST:
 																		// /api/journeys
@@ -80,24 +87,32 @@ public class JourneyController {
 	}
 
 	@PostMapping("/{id}/cancel")
-	public ResponseEntity<JourneyResponse> cancelJourney(@PathVariable Long id){
+	public ResponseEntity<JourneyResponse> cancelJourney(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt){
 		
-		JourneyResponse updatedJourney = journeyService.cancelJourney(id);
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		JourneyResponse updatedJourney = journeyService.cancelJourney(id,currentUserId);
 		     
 		return ResponseEntity.ok(updatedJourney);
 	}
 	
 	
 	@PostMapping("/{id}/start")
-	public ResponseEntity<JourneyResponse> startJourney(@PathVariable Long id){
-		JourneyResponse response = journeyService.startJourney(id);
+	public ResponseEntity<JourneyResponse> startJourney(@PathVariable Long id,  @AuthenticationPrincipal Jwt jwt){
+		
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		JourneyResponse response = journeyService.startJourney(id,currentUserId);
 		return ResponseEntity.ok(response);
 	}
 	
 	
 	@PostMapping("/{id}/complete")
-	public ResponseEntity<JourneyResponse> competeJourney(@PathVariable Long id){
-		JourneyResponse  response = journeyService.completeJourney(id);
+	public ResponseEntity<JourneyResponse> competeJourney(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt){
+		
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		JourneyResponse  response = journeyService.completeJourney(id,currentUserId);
 		return ResponseEntity.ok(response);
 	}
 	
