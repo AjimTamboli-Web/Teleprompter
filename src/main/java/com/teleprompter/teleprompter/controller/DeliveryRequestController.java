@@ -1,12 +1,15 @@
 package com.teleprompter.teleprompter.controller;
 
 import java.net.URI;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +21,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.teleprompter.teleprompter.dtos.CreateDeliveryRequest;
 import com.teleprompter.teleprompter.dtos.DeliveryRequestResponse;
+import com.teleprompter.teleprompter.security.SecurityUtils;
 import com.teleprompter.teleprompter.service.DeliveryRequestService;
 
 import jakarta.validation.Valid;
@@ -38,9 +42,12 @@ public class DeliveryRequestController {
 	}
 
 	@PostMapping
-	public ResponseEntity<DeliveryRequestResponse> createRequest(@Valid @RequestBody CreateDeliveryRequest request) {
+	public ResponseEntity<DeliveryRequestResponse> createRequest(@AuthenticationPrincipal Jwt jwt,
+														@Valid @RequestBody CreateDeliveryRequest request) {
 
-		DeliveryRequestResponse responseBody = requestService.createDeliveryRequest(request);
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		DeliveryRequestResponse responseBody = requestService.createDeliveryRequest(currentUserId,request);
 
 		URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
 				.buildAndExpand(responseBody.getId()).toUri();
@@ -50,33 +57,44 @@ public class DeliveryRequestController {
 	}
 
 	@GetMapping("/{id}")
-	public ResponseEntity<DeliveryRequestResponse> getRequestById(@PathVariable Long id) {
+	public ResponseEntity<DeliveryRequestResponse> getRequestById(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
 
-		DeliveryRequestResponse response = requestService.getDeliveryRequestById(id);
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		DeliveryRequestResponse response = requestService.getDeliveryRequestById(id,currentUserId);
 
 		return ResponseEntity.ok(response);
 	}
 
 	@PostMapping("/{id}/accept")
-	public ResponseEntity<DeliveryRequestResponse> acceptRequest(@PathVariable Long id) {
-		DeliveryRequestResponse response = requestService.acceptRequest(id);
+	public ResponseEntity<DeliveryRequestResponse> acceptRequest(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		DeliveryRequestResponse response = requestService.acceptRequest(id,currentUserId);
 		return ResponseEntity.ok(response);
 	}
 
 	@PostMapping("/{id}/reject")
-	public ResponseEntity<DeliveryRequestResponse> rejectRequest(@PathVariable Long id) {
-		DeliveryRequestResponse response = requestService.rejectRequest(id);
+	public ResponseEntity<DeliveryRequestResponse> rejectRequest(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		DeliveryRequestResponse response = requestService.rejectRequest(id,currentUserId);
 		return ResponseEntity.ok(response);
 	}
 
 	@PostMapping("/{id}/cancel")
-	public ResponseEntity<DeliveryRequestResponse> cancelRequest(@PathVariable Long id) {
-		DeliveryRequestResponse response = requestService.cancelRequest(id);
+	public ResponseEntity<DeliveryRequestResponse> cancelRequest(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		DeliveryRequestResponse response = requestService.cancelRequest(id, currentUserId	);
 		return ResponseEntity.ok(response);
 	}
 
 	@GetMapping
 	public ResponseEntity<Page<DeliveryRequestResponse>> getListByJourney(@RequestParam Long journeyId,
+			@AuthenticationPrincipal Jwt jwt,
 			@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "10") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
 
@@ -84,27 +102,37 @@ public class DeliveryRequestController {
 //		This ensures that the paging result remains completely stable and consistent (deterministic) every time.
 		Pageable pageable = PageRequest.of(page, size, Sort.by("id").ascending());
 		
-		Page<DeliveryRequestResponse> responsePage = requestService.getListByJourney(journeyId, pageable);
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		Page<DeliveryRequestResponse> responsePage = requestService.getListByJourney(journeyId,currentUserId, pageable);
 		
 		return ResponseEntity.ok(responsePage);
 	}
 
 	@PostMapping("/{id}/pickup")
-	public ResponseEntity<DeliveryRequestResponse> pickupRequest(@PathVariable Long id){
-		 // Current user parameter will be wired properly post-JWT task
-		DeliveryRequestResponse response = requestService.pickupRequest(id);
+	public ResponseEntity<DeliveryRequestResponse> pickupRequest(@PathVariable Long id,@AuthenticationPrincipal Jwt jwt){
+		 
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		DeliveryRequestResponse response = requestService.pickupRequest(id,currentUserId);
 		return ResponseEntity.ok(response);
 	}
 	
 	@PostMapping("/{id}/in-transit")
-	public ResponseEntity<DeliveryRequestResponse> transitRequest(@PathVariable Long id){
-		DeliveryRequestResponse response = requestService.transitRequest(id);
+	public ResponseEntity<DeliveryRequestResponse> transitRequest(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt){
+
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		DeliveryRequestResponse response = requestService.transitRequest(id,currentUserId);
 		return ResponseEntity.ok(response);
 	}
 	
 	@PostMapping("/{id}/deliver")
-	public ResponseEntity<DeliveryRequestResponse> deliverRequest(@PathVariable Long id){
-		DeliveryRequestResponse response = requestService.deliverRequest(id);
+	public ResponseEntity<DeliveryRequestResponse> deliverRequest(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt){
+		
+		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		
+		DeliveryRequestResponse response = requestService.deliverRequest(id, currentUserId);
 		return ResponseEntity.ok(response);
 	}
 }
