@@ -70,45 +70,44 @@ public class DeliveryRequestService {
 	}
 	
 	@Transactional
-	public DeliveryRequestResponse createDeliveryRequest(CreateDeliveryRequest request) {
+	public DeliveryRequestResponse createDeliveryRequest(UUID currentUserId,CreateDeliveryRequest request) {
 
-		// Rule 1: Parcel Validation
 		Parcel parcel = parcelRepo.findById(request.getParcelId())
 				.orElseThrow(() -> new ResourceNotFoundException("Parcel", "id", request.getParcelId()));
+		
+//		Ownership check FIRST (before leaking parcel status or route details)
+		verifyParcelSender(parcel, currentUserId);
+		
 		if (parcel.getStatus() != ParcelStatus.AWAITING_MATCH) {
 			throw new BusinessRuleViolationException("Parcel must be in AWAITING_MATCH status.");
 		}
 
-		// Rule 2: Journey Validation
 		Journey journey = journeyRepo.findById(request.getJourneyId())
 				.orElseThrow(() -> new ResourceNotFoundException("Journey", "id", request.getJourneyId()));
+		
 		if (journey.getStatus() != JourneyStatus.PUBLISHED) {
 			throw new BusinessRuleViolationException("Journey must be in PUBLISHED status.");
 		}
 
-		// Rule 3:Past Validation
 		if(journey.getDepartureTime().isBefore(LocalDateTime.now())) {
 			throw new BusinessRuleViolationException("Cannot request a journey that has already departed.");
 		}
 		
-		// Rule 4: Route match validation (Symmetrical validation using refactored fields!)
+		// Route match validation (Symmetrical validation using refactored fields!)
 		if(!Objects.equals(parcel.getSourceCity().getId(), journey.getSourceCity().getId()) ||
 			!Objects.equals(parcel.getDestinationCity().getId(), journey.getDestinationCity().getId())) {
 			throw new BusinessRuleViolationException("Parcel route does not match journey route.");
 		}
 		
-		// Rule 5: Weight capacity filter
 		if(parcel.getWeight().compareTo(journey.getAvailableWeightCapacity()) > 0) {
 			throw new BusinessRuleViolationException("Parcel weight exceeds the journey's available capacity.");
 		}
 		
-		// Rule 6: Self-request block
-		// TODO: Owner check (validate that authenticated user actually owns this parcel) comes with JWT
 		if(Objects.equals(parcel.getSender().getId(), journey.getTraveler().getId())) {
 			throw new BusinessRuleViolationException("Sender cannot request their own journey.");
 		}
 		
-		// Rule 7: Duplicate pre-check
+
 		if(deliveryRequestRepo.existsByParcelIdAndJourneyId(parcel.getId(), journey.getId())) {
 			throw new DuplicateResourceException("Delivery","parcelId & journeyId", parcel.getId() + ":" + journey.getId());
 		}
@@ -125,29 +124,30 @@ public class DeliveryRequestService {
 		deliveryRequest.setStatus(DeliveryRequestStatus.PENDING);
 		
 		DeliveryRequest savedRequest = deliveryRequestRepo.saveAndFlush(deliveryRequest);
-		
-		// Added a log line at INFO level, with the request id only.
 		log.info("Delivery request created with id: {}", savedRequest.getId());
 		
 		return deliveryMapper.toResponse(savedRequest);
 	}
 
 	@Transactional(readOnly = true) 
-	public DeliveryRequestResponse getDeliveryRequestById(Long id) {   // we can use as a Location header at endpoint
+	public DeliveryRequestResponse getDeliveryRequestById(Long id,UUID currentUserId) { 
 		
 		DeliveryRequest request = deliveryRequestRepo.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("DeliveryRequest","id",id));
+		
+		verifyRequestParticipant(request, currentUserId);
 		
 		return deliveryMapper.toResponse(request);
 	}
 	
 	@Transactional
-	public DeliveryRequestResponse acceptRequest(Long id) {
+	public DeliveryRequestResponse acceptRequest(Long id,UUID currentUserId) {
 		
 		DeliveryRequest request = deliveryRequestRepo.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("DeliveryRequest","id",id));
 		
-		// TODO: Validate that 'user' is the owner (traveler) of the journey
+		verifyJourneyTraveler(request.getJourney(), currentUserId);
+		
 		if(!request.getStatus().canTransitionTo(DeliveryRequestStatus.ACCEPTED)) {
 			throw new BusinessRuleViolationException("Cannot accept a request that is not PENDING.");
 		}
@@ -156,7 +156,6 @@ public class DeliveryRequestService {
 		Journey journey = request.getJourney();
 		Parcel parcel = request.getParcel();
 		
-		// 422 Business	Re-checks
 		if(journey.getDepartureTime().isBefore(LocalDateTime.now())) {
 			throw new BusinessRuleViolationException("Cannot accept a request for a journey that has already departed.");
 		}
@@ -191,11 +190,12 @@ public class DeliveryRequestService {
 	}
 	
 	@Transactional
-	public DeliveryRequestResponse rejectRequest(Long id) {
+	public DeliveryRequestResponse rejectRequest(Long id, UUID currentUserId) {
 		DeliveryRequest request = deliveryRequestRepo.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("DeliveryRequest","id",id));
 		
-		// TODO: Validate that 'user' is the owner (traveler) of the journey
+		verifyJourneyTraveler(request.getJourney(), currentUserId);
+		
 		if(!request.getStatus().canTransitionTo(DeliveryRequestStatus.REJECTED)) {
 			throw new BusinessRuleViolationException("Can only reject a request that is currently PENDING.");
 		}
@@ -213,12 +213,13 @@ public class DeliveryRequestService {
 	}
 	
 	@Transactional
-	public DeliveryRequestResponse cancelRequest(Long id) {
+	public DeliveryRequestResponse cancelRequest(Long id,UUID currentUserId) {
 		
 		DeliveryRequest request = deliveryRequestRepo.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("DeliveryRequest","id",id));
 		
-		// TODO: Validate that 'user' is the owner (sender) of the parcel
+		verifyParcelSender(request.getParcel(), currentUserId);
+		
 		DeliveryRequestStatus oldStatus = request.getStatus();
 		if(!oldStatus.canTransitionTo(DeliveryRequestStatus.CANCELLED)) {
 			throw new BusinessRuleViolationException("Cannot cancel a request that is already closed.");
@@ -232,11 +233,7 @@ public class DeliveryRequestService {
 		if(oldStatus == DeliveryRequestStatus.ACCEPTED) {
 			Journey journey = request.getJourney();
 			Parcel parcel = request.getParcel();
-			
-
 			journey.setAvailableWeightCapacity(journey.getAvailableWeightCapacity().add(parcel.getWeight()));
-			
-
 			parcel.setStatus(ParcelStatus.AWAITING_MATCH);
 		
 		}
@@ -250,27 +247,27 @@ public class DeliveryRequestService {
 	}
 	
 	@Transactional(readOnly = true)
-	public Page<DeliveryRequestResponse> getListByJourney(Long journeyId,Pageable pageable){
+	public Page<DeliveryRequestResponse> getListByJourney(Long journeyId,UUID currentUserId,Pageable pageable){
 		
-		// 1. First, check whether the journey actually exists; if not, return a 404.
-		if(!journeyRepo.existsById(journeyId)) {
-			throw new ResourceNotFoundException("Journey","id",journeyId);
-		}
+		Journey journey = journeyRepo.findById(journeyId)
+				.orElseThrow(() -> new ResourceNotFoundException("Journey", "id", journeyId));
+
 		
-		// 2. Load the page using a single query from the database (without N+1)
+		verifyJourneyTraveler(journey, currentUserId);
+		
 		Page<DeliveryRequest> requestPage = deliveryRequestRepo.findByJourneyId(journeyId, pageable);
 		
-		// 3. Map while maintaining a stable page shape
+		// Map while maintaining a stable page shape
 		return requestPage.map(deliveryMapper::toResponse);
 	
 	}
 	
 	@Transactional
-	public DeliveryRequestResponse pickupRequest(Long id) {
+	public DeliveryRequestResponse pickupRequest(Long id,UUID currentUserId) {
 		DeliveryRequest request = deliveryRequestRepo.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("DeliveryRequest","id",id));
 		
-		 // TODO: Owner check (Journey's traveler)
+		 verifyJourneyTraveler(request.getJourney(), currentUserId);
 		
 //		Rule: Journey must be IN_PROGRESS to pick up
 		if(request.getJourney().getStatus() != JourneyStatus.IN_PROGRESS) {
@@ -285,8 +282,6 @@ public class DeliveryRequestService {
 		// Effects
 		request.setStatus(DeliveryRequestStatus.PICKED_UP);
 		request.setPickedUpAt(LocalDateTime.now());
-		
-		
 		// Parcel State Change
 		request.getParcel().setStatus(ParcelStatus.IN_TRANSIT);
 		
@@ -297,12 +292,12 @@ public class DeliveryRequestService {
 	}
 	
 	@Transactional
-	public DeliveryRequestResponse transitRequest(Long id) {
+	public DeliveryRequestResponse transitRequest(Long id, UUID currentUserId) {
 		
 		DeliveryRequest request = deliveryRequestRepo.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("DeliveryRequest","id",id));
 		
-		// TODO: Owner's check (Journey's traveler)
+		verifyJourneyTraveler(request.getJourney(), currentUserId);
 		
 		// State Machine Transition Check (PICKED_UP -> IN_TRANSIT)
 		if(!request.getStatus().canTransitionTo(DeliveryRequestStatus.IN_TRANSIT)) {
@@ -319,12 +314,12 @@ public class DeliveryRequestService {
 	
 	
 	@Transactional
-	public DeliveryRequestResponse deliverRequest(Long id) {
+	public DeliveryRequestResponse deliverRequest(Long id, UUID currentUserId) {
 		
 		DeliveryRequest request = deliveryRequestRepo.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("DeliveryRequest","id",id));
 		
-		// TODO: Owner's check (Journey's traveler)
+		verifyJourneyTraveler(request.getJourney(), currentUserId);
 		
 		// State Machine Transition Check(IN_TRANSIT -> DELIVERED)
 		if(!request.getStatus().canTransitionTo(DeliveryRequestStatus.DELIVERED)) {
