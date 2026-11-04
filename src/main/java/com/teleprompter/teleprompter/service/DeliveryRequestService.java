@@ -2,6 +2,7 @@ package com.teleprompter.teleprompter.service;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,6 +20,7 @@ import com.teleprompter.teleprompter.enums.JourneyStatus;
 import com.teleprompter.teleprompter.enums.ParcelStatus;
 import com.teleprompter.teleprompter.exception.BusinessRuleViolationException;
 import com.teleprompter.teleprompter.exception.DuplicateResourceException;
+import com.teleprompter.teleprompter.exception.ForbiddenOperationException;
 import com.teleprompter.teleprompter.exception.ResourceNotFoundException;
 import com.teleprompter.teleprompter.repository.DeliveryRequestRepository;
 import com.teleprompter.teleprompter.repository.JourneyRepository;
@@ -45,6 +47,28 @@ public class DeliveryRequestService {
 		this.deliveryMapper = mapper;
 	}
 
+//	Ownership Helper Methods
+	
+	private void verifyParcelSender(Parcel parcel,UUID currentUserId) {
+		if(!parcel.getSender().getId().equals(currentUserId)) {
+			throw new ForbiddenOperationException("Only the parcel's sender can perform this action.");
+		}
+	}
+	
+	private void verifyJourneyTraveler(Journey journey,UUID currentUserId) {
+		if(!journey.getTraveler().getId().equals(currentUserId)) {
+			throw new ForbiddenOperationException("Only the journey's traveler can perform this action.");
+		}
+	}
+	
+	private void verifyRequestParticipant(DeliveryRequest request,UUID currentUserId) {
+		UUID senderId =  request.getParcel().getSender().getId();
+		UUID travelerId = request.getJourney().getTraveler().getId();
+		if(!senderId.equals(currentUserId) && !travelerId.equals(currentUserId)) {
+			throw new ForbiddenOperationException("You do not have permission to view this delivery request.");
+		}
+	}
+	
 	@Transactional
 	public DeliveryRequestResponse createDeliveryRequest(CreateDeliveryRequest request) {
 
