@@ -108,7 +108,7 @@ public class JourneyController {
 	
 	
 	@PostMapping("/{id}/complete")
-	public ResponseEntity<JourneyResponse> competeJourney(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt){
+	public ResponseEntity<JourneyResponse> completeJourney(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt){
 		
 		UUID currentUserId = SecurityUtils.extractUserId(jwt);
 		
