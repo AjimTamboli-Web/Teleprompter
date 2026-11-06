@@ -198,7 +198,11 @@ public class JourneyService {
 				.orElseThrow(() -> new ResourceNotFoundException("Journey", "id", id));
 
 		verifyJourneyOwner(journey, currentUserId);
-
+		
+		if(!journey.getStatus().canTransitionTo(JourneyStatus.COMPLETED)) {
+			throw new BusinessRuleViolationException("Invalid Status Transition.");
+		}
+		
 		// Check if any request is still ACCEPTED, PICKED_UP or IN_TRANSIT using our 'In' query.
 		boolean hasActiveRequest = deliveryRequestRepository.existsByJourneyIdAndStatusIn(id,
 				List.of(DeliveryRequestStatus.ACCEPTED,DeliveryRequestStatus.PICKED_UP,DeliveryRequestStatus.IN_TRANSIT));
@@ -207,9 +211,7 @@ public class JourneyService {
 			throw new BusinessRuleViolationException("Cannot complete journey while delivery requests are still active.");
 		}
 		
-		if(!journey.getStatus().canTransitionTo(JourneyStatus.COMPLETED)) {
-			throw new BusinessRuleViolationException("Invalid Status Transition.");
-		}
+		
 		
 		journey.setStatus(JourneyStatus.COMPLETED);
 		
