@@ -54,7 +54,7 @@ public class ParcelServiceImpl {
 	
 	private void verifyParcelOwner(Parcel parcel, UUID currentUserId) {
 		if(!parcel.getSender().getId().equals(currentUserId)) {
-			throw new ForbiddenOperationException("Only the parcel's sender can perform this action");
+			throw new ForbiddenOperationException("Only the parcel's sender can perform this action.");
 		}
 	}
 
@@ -100,7 +100,7 @@ public class ParcelServiceImpl {
 	}
 
 	@Transactional(readOnly = true) // Tells Hibernate to skip heavy dirty-checking workflows
-	public ParcelResponse getParcelById(Long id,UUID currentUserId) {
+	public ParcelResponse getParcelById(Long id,UUID currentUserId, boolean isAdmin) {
 
 		if (id == null) { // if id is null then instead of NPE it passed with IllegealArgumentException
 							// immediately fail-fast
@@ -111,6 +111,10 @@ public class ParcelServiceImpl {
 		Parcel parcel = parcelRepo.findById(id).orElseThrow(() -> new ResourceNotFoundException("Parcel", "id", id));
 
 		verifyParcelOwner(parcel, currentUserId);
+		
+		if (!isAdmin && !parcel.getSender().getId().equals(currentUserId)) {
+			throw new ForbiddenOperationException("You do not have permission to view this parcel.");
+		}
 		
 		// Outbound Transformation: Return safe shaped data to the boundary
 		return parcelMap.toResponse(parcel);
@@ -173,6 +177,8 @@ public class ParcelServiceImpl {
 			parcel.setFragile(request.getFragile());
 		}
 
+		parcelRepo.flush();   // to remove old value and add new value like updatedAt timestamp.
+		
 //		 Dirty checking automatically saves changes, no repo.save() needed!
 		return parcelMap.toResponse(parcel);
 	}
@@ -191,8 +197,8 @@ public class ParcelServiceImpl {
 		parcel.setStatus(ParcelStatus.CANCELLED);
 
 		// Cascade cancel all PENDING requests for this parcel
-		List<DeliveryRequest> request = deliveryRequestRepository.findByParcelId(id);
-		for (DeliveryRequest req : request) {
+		List<DeliveryRequest> requests = deliveryRequestRepository.findByParcelId(id);
+		for (DeliveryRequest req : requests) {
 			if (req.getStatus() == DeliveryRequestStatus.PENDING) {
 				req.setStatus(DeliveryRequestStatus.CANCELLED);
 				req.setClosedAt(LocalDateTime.now());
