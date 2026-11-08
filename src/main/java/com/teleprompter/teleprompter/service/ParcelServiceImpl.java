@@ -109,8 +109,6 @@ public class ParcelServiceImpl {
 		
 		// Using direct orElseThrow functional chaining with detailed context message
 		Parcel parcel = parcelRepo.findById(id).orElseThrow(() -> new ResourceNotFoundException("Parcel", "id", id));
-
-		verifyParcelOwner(parcel, currentUserId);
 		
 		if (!isAdmin && !parcel.getSender().getId().equals(currentUserId)) {
 			throw new ForbiddenOperationException("You do not have permission to view this parcel.");
