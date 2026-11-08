@@ -156,12 +156,9 @@ public class GlobalExceptionHandler {
 //	Design Decision - a service refuse a non-owner for 403
 	@ExceptionHandler(ForbiddenOperationException.class)
 	public ResponseEntity<ErrorResponse> handleForbidden(ForbiddenOperationException ex, HttpServletRequest request){
-		ErrorResponse error = new ErrorResponse(LocalDateTime.now(), HttpStatus.FORBIDDEN.value(),
-												 HttpStatus.FORBIDDEN.getReasonPhrase(),
-												 ex.getMessage(),
-												 request.getRequestURI());
-		
-	  return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+
+		return buildErrorResponse(HttpStatus.FORBIDDEN,ex.getMessage(),request);
+
 	}
 	
 	
