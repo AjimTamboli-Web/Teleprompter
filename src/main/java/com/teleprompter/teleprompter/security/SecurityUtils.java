@@ -15,14 +15,17 @@ public final class SecurityUtils {
 	public static UUID extractUserId(Jwt jwt) {
 		
 		if(jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) {
-			throw new IllegalArgumentException("Invalid token: missing subject claim.");
+			throw new IllegalStateException("Invalid token: missing subject claim.");
 		}
 		try {
 			return UUID.fromString(jwt.getSubject());
 		} catch(IllegalArgumentException ex) {
-			throw new IllegalArgumentException("Invalid token: subject is not a valid UUID.", ex);
+			throw new IllegalStateException("Invalid token: subject is not a valid UUID.", ex);
 		}
 		
 	}
 	
+	public static boolean isAdmin(Jwt jwt) {
+		return jwt != null && "ADMIN".equals(jwt.getClaimAsString("role"));
+	}
 }
