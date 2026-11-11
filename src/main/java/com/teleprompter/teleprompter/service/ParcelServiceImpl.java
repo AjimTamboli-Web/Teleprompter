@@ -124,10 +124,14 @@ public class ParcelServiceImpl {
 	 * heavy Hibernate dirty-checking comparison workflows via readOnly flag.
 	 */
 	@Transactional(readOnly = true)
-	public Page<ParcelResponse> getAllParcels(Pageable pageable) {
+	public Page<ParcelResponse> getAllParcels(Pageable pageable,boolean isAdmin) {
 
 		if (pageable == null) {
 			throw new IllegalArgumentException("Technical Failure: Pageable configuration must not be null.");
+		}
+		
+		if (!isAdmin) {
+			throw new ForbiddenOperationException("You do not have permission to view this parcel.");
 		}
 
 		// 1. Data Access: Fetching the chunk of entities + automatic count query via
