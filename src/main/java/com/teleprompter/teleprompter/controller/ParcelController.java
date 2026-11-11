@@ -75,11 +75,15 @@ public class ParcelController {
 	
 	@GetMapping
 	public ResponseEntity<Page<ParcelResponse>> getAllParcels(@RequestParam(defaultValue = "0") @Min(value = 0) int page,
-															  @RequestParam(defaultValue = "10") @Min(value = 1) @Max(value = MAX_PAGE_SIZE) int size){
+															  @RequestParam(defaultValue = "10") @Min(value = 1) @Max(value = MAX_PAGE_SIZE) int size,
+															  @AuthenticationPrincipal Jwt jwt){
 		
 		Pageable pageable = PageRequest.of(page, size);
 		
-		Page<ParcelResponse> responseBody = parcelService.getAllParcels(pageable);
+//		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+		boolean isAdmin = SecurityUtils.isAdmin(jwt); 
+		
+		Page<ParcelResponse> responseBody = parcelService.getAllParcels(pageable,isAdmin);
 		
 		return ResponseEntity.ok(responseBody);
 		
