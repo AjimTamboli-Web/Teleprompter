@@ -112,11 +112,13 @@ public class JourneyService {
 	 * Hibernate session is open to prevent lazy loading failures.
 	 */
 	@Transactional(readOnly = true) // Fix: readOnly = true for read optimization
-	public JourneyResponse getJourneyById(Long id) {
+	public JourneyResponse getJourneyById(Long id, UUID currentUserId) {
 
 		Journey journey = journeyRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Journey", "id", id));
 
+		verifyJourneyOwner(journey, currentUserId);
+		
 //		Returning a DTO by performing secure mapping within the transaction itself
 		return journeyMapper.toResponse(journey);
 	}
