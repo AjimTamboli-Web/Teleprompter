@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -78,7 +79,7 @@ public class ParcelController {
 															  @RequestParam(defaultValue = "10") @Min(value = 1) @Max(value = MAX_PAGE_SIZE) int size,
 															  @AuthenticationPrincipal Jwt jwt){
 		
-		Pageable pageable = PageRequest.of(page, size);
+		Pageable pageable = PageRequest.of(page, size, Sort.by("id").ascending());
 		
 //		UUID currentUserId = SecurityUtils.extractUserId(jwt);
 		boolean isAdmin = SecurityUtils.isAdmin(jwt); 
