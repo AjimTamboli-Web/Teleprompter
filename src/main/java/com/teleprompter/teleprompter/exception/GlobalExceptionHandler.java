@@ -9,12 +9,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -161,7 +164,26 @@ public class GlobalExceptionHandler {
 
 	}
 	
+// below three exception we encountered postman testing so we handle it here	
+	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+	public ResponseEntity<ErrorResponse> handleHttpMethodNotSupported(HttpRequestMethodNotSupportedException ex,
+																				HttpServletRequest request){
+		String safeMessage = "You select Wrong HTTP method.";
+		return buildErrorResponse(HttpStatus.METHOD_NOT_ALLOWED,safeMessage, request);
+	}
 	
+	@ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+	public ResponseEntity<ErrorResponse> handleHttpMediaTypeNotSupportedException(HttpMediaTypeNotSupportedException ex,
+																					HttpServletRequest request){
+		String safeMessage = "You put the wrong content-type.";
+		return buildErrorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE,safeMessage, request);
+	}
 	
+	@ExceptionHandler(NoResourceFoundException.class)
+	public ResponseEntity<ErrorResponse> handleNoResourceFoundException(NoResourceFoundException ex,
+																			HttpServletRequest request){
+		String safeMessage = "The Unknown URL please check again.";
+		return buildErrorResponse(HttpStatus.NOT_FOUND,safeMessage,request);
+	}
 	
 }
