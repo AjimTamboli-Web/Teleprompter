@@ -66,7 +66,7 @@ public class ParcelController {
 		
 		UUID currentUserId = SecurityUtils.extractUserId(jwt);
 		
-		boolean isAdmin = "ADMIN".equals(jwt.getClaimAsString("role"));
+		boolean isAdmin = SecurityUtils.isAdmin(jwt);
 		
 		ParcelResponse responseBody	= parcelService.getParcelById(id,currentUserId,isAdmin);
 		
