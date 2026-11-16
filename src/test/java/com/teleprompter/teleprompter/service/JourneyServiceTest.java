@@ -19,6 +19,7 @@ import com.teleprompter.teleprompter.dtos.JourneyMapper;
 import com.teleprompter.teleprompter.entity.Journey;
 import com.teleprompter.teleprompter.entity.User;
 import com.teleprompter.teleprompter.enums.JourneyStatus;
+import com.teleprompter.teleprompter.exception.BusinessRuleViolationException;
 import com.teleprompter.teleprompter.exception.ForbiddenOperationException;
 import com.teleprompter.teleprompter.exception.ResourceNotFoundException;
 import com.teleprompter.teleprompter.repository.CityRepository;
@@ -80,6 +81,28 @@ public class JourneyServiceTest {
 		
 		verifyNoInteractions(deliveryRequestRepository, journeyMapper);
 		
+	}
+	
+	@Test
+	void cancelJourney_whenAlreadyCancelled_throwsBusinessRuleViolationAndTouchesNoRequests() {
+		// Arrange
+		UUID ownerId = UUID.randomUUID();
+		
+		User traveler = new User();
+		traveler.setId(ownerId);
+		
+		Journey journey = new Journey();
+		journey.setId(1L);
+		journey.setTraveler(traveler);
+		journey.setStatus(JourneyStatus.CANCELLED);
+		
+		when(journeyRepository.findById(1L)).thenReturn(Optional.of(journey));
+		
+		assertThrows(BusinessRuleViolationException.class, () -> journeyService.cancelJourney(1L, ownerId));
+		
+		assertEquals(JourneyStatus.CANCELLED, journey.getStatus());
+		
+		verifyNoInteractions(deliveryRequestRepository, journeyMapper);
 	}
 	
 	
