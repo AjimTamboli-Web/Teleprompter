@@ -20,15 +20,15 @@ import com.teleprompter.teleprompter.entity.Journey;
 import com.teleprompter.teleprompter.entity.User;
 import com.teleprompter.teleprompter.enums.JourneyStatus;
 import com.teleprompter.teleprompter.exception.ForbiddenOperationException;
+import com.teleprompter.teleprompter.exception.ResourceNotFoundException;
 import com.teleprompter.teleprompter.repository.CityRepository;
 import com.teleprompter.teleprompter.repository.DeliveryRequestRepository;
 import com.teleprompter.teleprompter.repository.JourneyRepository;
 import com.teleprompter.teleprompter.repository.UserRepository;
 
-@ExtendWith(MockitoExtension.class)   // it tells JUnit to let Mockito prepare the test.
+@ExtendWith(MockitoExtension.class) 
 public class JourneyServiceTest {
 
-	// all @Mock fields created a dummy(fake) object cause we want to check if-else logic in journeyService
 	@Mock private JourneyRepository journeyRepository;
 	
 	@Mock private UserRepository userRepository;
@@ -39,37 +39,48 @@ public class JourneyServiceTest {
 	
 	@Mock private DeliveryRequestRepository deliveryRequestRepository;
 	
-	// creating JourneyService object and inject all @mock object into journeyService constructor
 	@InjectMocks JourneyService journeyService;
 	
-	// Every good test runs in three part - Arrange(setup), Act(action), Assert(checking)
 	
-	@Test  // creating dummy method for testing and doen't affect each other
+	@Test  
 	void cancel_Journey_whenCallerIsNotOwner_throwForbiddenAndChangesNothing() {
-		// Arrange
+		// Arrange 
 		UUID ownerId = UUID.randomUUID();
 		UUID strangerId = UUID.randomUUID();
 		
-		User traveler = new User(); // create a real user object and set his as a OwnerId
+		User traveler = new User(); 
 		traveler.setId(ownerId);
 		
-		Journey journey = new Journey(); // creating a real object with set id, traveler and status
+		Journey journey = new Journey(); 
 		journey.setId(1L);
 		journey.setTraveler(traveler);
 		journey.setStatus(JourneyStatus.CANCELLED);
 		
 		when(journeyRepository.findById(1L)).thenReturn(Optional.of(journey)); //teaches a fake what to answer.
 		
-		// Act - checks that code fails correctly.  run real method 
+		// Act - checks that code fails correctly.
 		assertThrows(ForbiddenOperationException.class, () -> journeyService.cancelJourney(1L,strangerId));
 		
 		// Assert - check that something did not happen.
-		// Checked the journey status; it’s still the same as before—it hasn’t changed.
 		assertEquals(JourneyStatus.CANCELLED, journey.getStatus()); 
 		
-		// check - Did journeyService call DelivereryRequestRepository even once during the entire test?
-		verifyNoInteractions(deliveryRequestRepository);
+		
+		verifyNoInteractions(deliveryRequestRepository, journeyMapper);
 		
 	}
+	
+	@Test
+	void cancel_Journey_whenJourneyNotFound_throwResourceNotFound() {
+		// Arrange
+		UUID callerId = UUID.randomUUID();
+		when(journeyRepository.findById(99L)).thenReturn(Optional.empty());
+		
+		// Act + Assert
+		assertThrows(ResourceNotFoundException.class, () -> journeyService.cancelJourney(99L, callerId));
+		
+		verifyNoInteractions(deliveryRequestRepository, journeyMapper);
+		
+	}
+	
 	
 }
