@@ -1,10 +1,13 @@
 package com.teleprompter.teleprompter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,9 +19,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.teleprompter.teleprompter.dtos.JourneyMapper;
+import com.teleprompter.teleprompter.entity.DeliveryRequest;
 import com.teleprompter.teleprompter.entity.Journey;
+import com.teleprompter.teleprompter.entity.Parcel;
 import com.teleprompter.teleprompter.entity.User;
+import com.teleprompter.teleprompter.enums.DeliveryRequestStatus;
 import com.teleprompter.teleprompter.enums.JourneyStatus;
+import com.teleprompter.teleprompter.enums.ParcelStatus;
 import com.teleprompter.teleprompter.exception.BusinessRuleViolationException;
 import com.teleprompter.teleprompter.exception.ForbiddenOperationException;
 import com.teleprompter.teleprompter.exception.ResourceNotFoundException;
@@ -131,6 +138,70 @@ public class JourneyServiceTest {
 		assertEquals(JourneyStatus.CANCELLED, journey.getStatus());
 		
 		verifyNoInteractions(deliveryRequestRepository, journeyMapper);
+	}
+	
+//	--- The Cascade Test ---
+	@Test
+	void cancelJourney_whenPublishedWithMixedRequests_cancelsActiveOnesAndRestoresMatchedParcel() {
+//		Arrange
+		UUID ownerId = UUID.randomUUID();
+		Journey journey = journeyOwnedBy(ownerId,JourneyStatus.PUBLISHED);
+		
+		Parcel pendingParcel = new Parcel();
+		pendingParcel.setStatus(ParcelStatus.AWAITING_MATCH);
+		DeliveryRequest pendingRequest = requestWith(DeliveryRequestStatus.PENDING,pendingParcel);
+		
+		
+		Parcel matchedParcel = new Parcel();
+		matchedParcel.setStatus(ParcelStatus.MATCHED);
+		DeliveryRequest acceptedRequest = requestWith(DeliveryRequestStatus.ACCEPTED, matchedParcel);
+		
+		Parcel rejectedParcel = new Parcel();
+		rejectedParcel.setStatus(ParcelStatus.AWAITING_MATCH);
+		DeliveryRequest rejectedRequest = requestWith(DeliveryRequestStatus.REJECTED, rejectedParcel);
+		
+		when(journeyRepository.findById(1L)).thenReturn(Optional.of(journey));
+		when(deliveryRequestRepository.findByJourneyId(1L))
+											.thenReturn(List.of(pendingRequest,acceptedRequest,rejectedRequest));
+		
+//		Act
+		journeyService.cancelJourney(1L, ownerId);
+		
+//		Assert
+		assertEquals(JourneyStatus.CANCELLED,journey.getStatus());
+		
+		assertEquals(DeliveryRequestStatus.CANCELLED,pendingRequest.getStatus());
+		assertNotNull(pendingRequest.getClosedAt());
+		
+		
+		assertEquals(DeliveryRequestStatus.CANCELLED,acceptedRequest.getStatus());
+		assertNotNull(acceptedRequest.getClosedAt());
+		assertEquals(ParcelStatus.AWAITING_MATCH,matchedParcel.getStatus());
+		
+		assertEquals(DeliveryRequestStatus.REJECTED,rejectedRequest.getStatus());
+		assertNull(rejectedRequest.getClosedAt());
+		
+	}
+	
+//	--- Test Data Builders (Helpers)
+	
+	private Journey journeyOwnedBy(UUID owner, JourneyStatus status) {
+		User traveler = new User();
+		traveler.setId(owner);
+		
+		Journey journey = new Journey();
+		journey.setId(1L);
+		journey.setTraveler(traveler);
+		journey.setStatus(status);
+		return journey;
+		
+	}
+	
+	private DeliveryRequest requestWith(DeliveryRequestStatus status, Parcel parcel) {
+		DeliveryRequest request = new DeliveryRequest();
+		request.setStatus(status);
+		request.setParcel(parcel);
+		return request;
 	}
 	
 	
