@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -180,6 +182,21 @@ public class JourneyServiceTest {
 		
 		assertEquals(DeliveryRequestStatus.REJECTED,rejectedRequest.getStatus());
 		assertNull(rejectedRequest.getClosedAt());
+		
+	}
+	
+	@Test
+	void completeJourney_whenActiveRequestExists_throwsBusinessRuleViolationAndStaysInProgress() {
+		UUID ownerId = UUID.randomUUID();
+		Journey journey = journeyOwnedBy(ownerId, JourneyStatus.IN_PROGRESS);
+		
+		when(journeyRepository.findById(1L)).thenReturn(Optional.of(journey));
+		when(deliveryRequestRepository.existsByJourneyIdAndStatusIn(eq(1L), anyList()))
+										.thenReturn(true);
+		
+		assertThrows(BusinessRuleViolationException.class, () -> journeyService.completeJourney(1L, ownerId));
+		assertEquals(JourneyStatus.IN_PROGRESS,journey.getStatus());
+		verifyNoInteractions(journeyMapper);
 		
 	}
 	
