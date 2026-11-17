@@ -44,7 +44,7 @@ public class JourneyServiceTest {
 	
 	
 	@Test  
-	void cancel_Journey_whenCallerIsNotOwner_throwForbiddenAndChangesNothing() {
+	void cancelJourney_whenCallerIsNotOwner_throwForbiddenAndLeaveJourneyPublished() {
 		// Arrange 
 		UUID ownerId = UUID.randomUUID();
 		UUID strangerId = UUID.randomUUID();
@@ -55,14 +55,42 @@ public class JourneyServiceTest {
 		Journey journey = new Journey(); 
 		journey.setId(1L);
 		journey.setTraveler(traveler);
-		journey.setStatus(JourneyStatus.CANCELLED);
+		journey.setStatus(JourneyStatus.PUBLISHED); // Meaningful check: must stay PUBLISHED
 		
-		when(journeyRepository.findById(1L)).thenReturn(Optional.of(journey)); //teaches a fake what to answer.
+		when(journeyRepository.findById(1L)).thenReturn(Optional.of(journey));
 		
-		// Act - checks that code fails correctly.
+		// Act 
 		assertThrows(ForbiddenOperationException.class, () -> journeyService.cancelJourney(1L,strangerId));
 		
-		// Assert - check that something did not happen.
+		// Assert 
+		assertEquals(JourneyStatus.PUBLISHED, journey.getStatus()); 
+		
+		
+		verifyNoInteractions(deliveryRequestRepository, journeyMapper);
+		
+	}
+	
+	
+	@Test  
+	void cancelJourney_ownerCheckRunsBeforeStateCheck() {
+		// Arrange 
+		UUID ownerId = UUID.randomUUID();
+		UUID strangerId = UUID.randomUUID();
+		
+		User traveler = new User(); 
+		traveler.setId(ownerId);
+		
+		Journey journey = new Journey(); 
+		journey.setId(1L);
+		journey.setTraveler(traveler);
+		journey.setStatus(JourneyStatus.CANCELLED); // Already cancelled, but stranger must get 403, not 422
+		
+		when(journeyRepository.findById(1L)).thenReturn(Optional.of(journey));
+		
+		// Act 
+		assertThrows(ForbiddenOperationException.class, () -> journeyService.cancelJourney(1L,strangerId));
+		
+		// Assert
 		assertEquals(JourneyStatus.CANCELLED, journey.getStatus()); 
 		
 		
@@ -71,7 +99,7 @@ public class JourneyServiceTest {
 	}
 	
 	@Test
-	void cancel_Journey_whenJourneyNotFound_throwResourceNotFound() {
+	void cancelJourney_whenJourneyNotFound_throwResourceNotFound() {
 		// Arrange
 		UUID callerId = UUID.randomUUID();
 		when(journeyRepository.findById(99L)).thenReturn(Optional.empty());
