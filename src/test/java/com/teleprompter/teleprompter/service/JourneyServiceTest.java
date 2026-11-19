@@ -84,12 +84,8 @@ public class JourneyServiceTest {
 		
 		when(journeyRepository.findById(1L)).thenReturn(Optional.of(journey));
 		
-		// Act 
+		// Act + Assert 
 		assertThrows(ForbiddenOperationException.class, () -> journeyService.cancelJourney(1L,strangerId));
-		
-		// Assert
-		assertEquals(JourneyStatus.CANCELLED, journey.getStatus()); 
-		
 		
 		verifyNoInteractions(deliveryRequestRepository, journeyMapper);
 		
@@ -157,6 +153,7 @@ public class JourneyServiceTest {
 		
 		assertEquals(DeliveryRequestStatus.CANCELLED,pendingRequest.getStatus());
 		assertNotNull(pendingRequest.getClosedAt());
+		assertEquals(ParcelStatus.AWAITING_MATCH, pendingParcel.getStatus());
 		
 		
 		assertEquals(DeliveryRequestStatus.CANCELLED,acceptedRequest.getStatus());
@@ -165,6 +162,7 @@ public class JourneyServiceTest {
 		
 		assertEquals(DeliveryRequestStatus.REJECTED,rejectedRequest.getStatus());
 		assertNull(rejectedRequest.getClosedAt());
+		assertEquals(ParcelStatus.AWAITING_MATCH, rejectedParcel.getStatus());
 		
 	}
 	
