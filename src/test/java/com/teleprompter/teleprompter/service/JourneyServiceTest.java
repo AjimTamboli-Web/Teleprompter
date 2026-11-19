@@ -58,13 +58,7 @@ public class JourneyServiceTest {
 		UUID ownerId = UUID.randomUUID();
 		UUID strangerId = UUID.randomUUID();
 		
-		User traveler = new User(); 
-		traveler.setId(ownerId);
-		
-		Journey journey = new Journey(); 
-		journey.setId(1L);
-		journey.setTraveler(traveler);
-		journey.setStatus(JourneyStatus.PUBLISHED); // Meaningful check: must stay PUBLISHED
+		Journey journey = journeyOwnedBy(ownerId, JourneyStatus.PUBLISHED);
 		
 		when(journeyRepository.findById(1L)).thenReturn(Optional.of(journey));
 		
@@ -86,13 +80,7 @@ public class JourneyServiceTest {
 		UUID ownerId = UUID.randomUUID();
 		UUID strangerId = UUID.randomUUID();
 		
-		User traveler = new User(); 
-		traveler.setId(ownerId);
-		
-		Journey journey = new Journey(); 
-		journey.setId(1L);
-		journey.setTraveler(traveler);
-		journey.setStatus(JourneyStatus.CANCELLED); // Already cancelled, but stranger must get 403, not 422
+		Journey journey = journeyOwnedBy(ownerId,JourneyStatus.CANCELLED);
 		
 		when(journeyRepository.findById(1L)).thenReturn(Optional.of(journey));
 		
@@ -111,6 +99,7 @@ public class JourneyServiceTest {
 	void cancelJourney_whenJourneyNotFound_throwResourceNotFound() {
 		// Arrange
 		UUID callerId = UUID.randomUUID();
+		
 		when(journeyRepository.findById(99L)).thenReturn(Optional.empty());
 		
 		// Act + Assert
@@ -125,13 +114,7 @@ public class JourneyServiceTest {
 		// Arrange
 		UUID ownerId = UUID.randomUUID();
 		
-		User traveler = new User();
-		traveler.setId(ownerId);
-		
-		Journey journey = new Journey();
-		journey.setId(1L);
-		journey.setTraveler(traveler);
-		journey.setStatus(JourneyStatus.CANCELLED);
+		Journey journey = journeyOwnedBy(ownerId,JourneyStatus.CANCELLED);
 		
 		when(journeyRepository.findById(1L)).thenReturn(Optional.of(journey));
 		
