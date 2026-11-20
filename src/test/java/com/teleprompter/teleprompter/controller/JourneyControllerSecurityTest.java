@@ -17,28 +17,37 @@ import com.teleprompter.teleprompter.config.SecurityConfig;
 import com.teleprompter.teleprompter.security.SecurityErrorHandler;
 import com.teleprompter.teleprompter.service.JourneyService;
 
-@WebMvcTest(JourneyController.class)   // only main gate turn on
-@Import({SecurityConfig.class, SecurityErrorHandler.class}) // apply our rules
-@TestPropertySource(properties = "jwt.secret=9kUHWQ9pAOfYGSaYmtphAwscGv1DNafKwVaBpuGK1Eg=")  // new test-only 32-byte Base64
+@WebMvcTest(JourneyController.class)  
+@Import({SecurityConfig.class, SecurityErrorHandler.class}) 
+@TestPropertySource(properties = "jwt.secret=9kUHWQ9pAOfYGSaYmtphAwscGv1DNafKwVaBpuGK1Eg=")
 public class JourneyControllerSecurityTest {
 
 	@Autowired
-	private MockMvc mockMvc;  // Fake Postman without server 
+	private MockMvc mockMvc; 
 	
-	@MockitoBean     // create a dummy service
+	@MockitoBean  
 	private JourneyService journeyService;
 	
 	@Test
 	void getJourneyById_withoutToken_return401Json() throws Exception{
 		
-		mockMvc.perform(get("/api/journeys/1")) // GET request sent in Postman (without token) 
-		.andExpect(status().isUnauthorized())    // checking 401 came or not
-        .andExpect(jsonPath("$.status").value(401))  //  Checked that the JSON contains "status": 401
+		mockMvc.perform(get("/api/journeys/1")) 
+		.andExpect(status().isUnauthorized())    
+        .andExpect(jsonPath("$.status").value(401)) 
         .andExpect(jsonPath("$.message").value("Authentication is required or the token is invalid."));
 
 		verifyNoInteractions(journeyService);
 		 
 	}
 	
-	
+	@Test
+    void getJourneyById_withInvalidBearerToken_returns401Json() throws Exception {
+        mockMvc.perform(get("/api/journeys/1")
+                        .header("Authorization", "Bearer abc"))  // sending a authorization header with request which is not a valid 3-part header.payload.signature JWT.
+               .andExpect(status().isUnauthorized())
+               .andExpect(jsonPath("$.status").value(401))
+               .andExpect(jsonPath("$.message").value("Authentication is required or the token is invalid."));
+
+        verifyNoInteractions(journeyService);
+    }
 }
