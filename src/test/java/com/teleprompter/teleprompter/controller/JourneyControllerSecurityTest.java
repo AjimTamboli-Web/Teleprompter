@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -15,20 +17,36 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.teleprompter.teleprompter.config.SecurityConfig;
+import com.teleprompter.teleprompter.entity.User;
+import com.teleprompter.teleprompter.enums.UserRole;
 import com.teleprompter.teleprompter.security.SecurityErrorHandler;
 import com.teleprompter.teleprompter.service.JourneyService;
+import com.teleprompter.teleprompter.service.JwtService;
 
 @WebMvcTest(JourneyController.class)  
-@Import({SecurityConfig.class, SecurityErrorHandler.class}) 
-@TestPropertySource(properties = "jwt.secret=9kUHWQ9pAOfYGSaYmtphAwscGv1DNafKwVaBpuGK1Eg=")
+@Import({SecurityConfig.class, SecurityErrorHandler.class, JwtService.class}) 
+@TestPropertySource(properties = { "jwt.secret=9kUHWQ9pAOfYGSaYmtphAwscGv1DNafKwVaBpuGK1Eg=",
+								   "jwt.expiration-minutes=60"})
 public class JourneyControllerSecurityTest {
 
 	@Autowired
 	private MockMvc mockMvc; 
 	
+	@Autowired
+	private JwtService jwtService;
+	
 	@MockitoBean  
 	private JourneyService journeyService;
 	
+	// Helper method, so every test stays short
+	private String tokenFor(UserRole role) {
+	    User user = new User();
+	    user.setId(UUID.randomUUID());
+	    user.setRole(role);
+	    return jwtService.generateToken(user);
+	}
+	
+	             // --- P2.1: Unauthenticated Tests ---
 	@Test
 	void getJourneyById_withoutToken_return401Json() throws Exception{
 		
@@ -52,4 +70,20 @@ public class JourneyControllerSecurityTest {
                            // jsonPath("$.message").isNotEmpty() you can use also if you don't want use value
         verifyNoInteractions(journeyService);
     }
+	
+				// --- P2.2: Authenticated & Authorization Tests ---
+	@Test
+	void adminEndpoint_withUserToken_returns403AndFixedJsonMessage() throws Exception {
+		String userToken = tokenFor(UserRole.USER);
+		
+		mockMvc.perform(get("/api/admin/anything")
+						.header("Authorization", "Bearer " + userToken))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.status").value(403))
+				.andExpect(jsonPath("$.message").value("You do not have permission to perform this action."));
+		
+		verifyNoInteractions(journeyService);
+							
+	}
+	
 }
