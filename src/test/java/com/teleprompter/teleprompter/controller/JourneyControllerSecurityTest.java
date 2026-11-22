@@ -47,7 +47,7 @@ public class JourneyControllerSecurityTest {
                .andExpect(status().isUnauthorized())
                .andExpect(jsonPath("$.status").value(401))
                .andExpect(jsonPath("$.message").value("Authentication is required or the token is invalid."));
-
+                           // jsonPath("$.message").isNotEmpty() you can use also if you don't want use value
         verifyNoInteractions(journeyService);
     }
 }
