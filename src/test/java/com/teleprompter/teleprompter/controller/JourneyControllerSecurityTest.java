@@ -4,6 +4,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +34,7 @@ public class JourneyControllerSecurityTest {
 		
 		mockMvc.perform(get("/api/journeys/1")) 
 		.andExpect(status().isUnauthorized())    
+		.andExpect(header().string("WWW-Authenticate","Bearer"))
         .andExpect(jsonPath("$.status").value(401)) 
         .andExpect(jsonPath("$.message").value("Authentication is required or the token is invalid."));
 
