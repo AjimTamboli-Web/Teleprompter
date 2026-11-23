@@ -121,5 +121,22 @@ public class JourneyControllerSecurityTest {
 		verify(journeyService).getJourneyById(1L, userId);	
 	}
 	
+	@Test
+	void adminEndpoint_withForgedPayloadEscalationToken_returns401() throws Exception{
+		
+		String[] userParts = tokenFor(UUID.randomUUID(),UserRole.USER).split("\\.");
+		String[] adminParts = tokenFor(UUID.randomUUID(),UserRole.ADMIN).split("\\.");
+		
+		// Hacker swaps USER payload with ADMIN payload, keeping USER header & signature
+		String forgedToken = userParts[0] + "." + adminParts[1] + userParts[2];
+		
+		mockMvc.perform(get("/api/admin/anything")
+					   .header("Authorization", "Bearer " + forgedToken))
+		      .andExpect(status().isUnauthorized())
+		      .andExpect(jsonPath("$.status").value(401))
+		      .andExpect(jsonPath("$.message").value("Authentication is required or the token is invalid."));
+		
+		verifyNoInteractions(journeyService);
+	}
 	
 }
