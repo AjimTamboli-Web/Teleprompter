@@ -86,4 +86,16 @@ public class JourneyControllerSecurityTest {
 							
 	}
 	
+	@Test
+	void adminEndpoint_withAdminToken_passesSecurityAndReturns404() throws Exception {
+		String userToken = tokenFor(UserRole.ADMIN);
+		
+		mockMvc.perform(get("/api/admin/anything")
+							.header("Authorization", "Bearer " + userToken))
+			       .andExpect(status().isNotFound());
+		    
+		verifyNoInteractions(journeyService);
+			       
+	}
+	
 }
