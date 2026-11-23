@@ -1,6 +1,8 @@
 package com.teleprompter.teleprompter.controller;
 
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,6 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.teleprompter.teleprompter.config.SecurityConfig;
+import com.teleprompter.teleprompter.dtos.JourneyResponse;
 import com.teleprompter.teleprompter.entity.User;
 import com.teleprompter.teleprompter.enums.UserRole;
 import com.teleprompter.teleprompter.security.SecurityErrorHandler;
@@ -39,9 +42,9 @@ public class JourneyControllerSecurityTest {
 	private JourneyService journeyService;
 	
 	// Helper method, so every test stays short
-	private String tokenFor(UserRole role) {
+	private String tokenFor(UUID userId,UserRole role) {
 	    User user = new User();
-	    user.setId(UUID.randomUUID());
+	    user.setId(userId);
 	    user.setRole(role);
 	    return jwtService.generateToken(user);
 	}
@@ -74,7 +77,8 @@ public class JourneyControllerSecurityTest {
 				// --- P2.2: Authenticated & Authorization Tests ---
 	@Test
 	void adminEndpoint_withUserToken_returns403AndFixedJsonMessage() throws Exception {
-		String userToken = tokenFor(UserRole.USER);
+		UUID userId = UUID.randomUUID();
+		String userToken = tokenFor(userId,UserRole.USER);
 		
 		mockMvc.perform(get("/api/admin/anything")
 						.header("Authorization", "Bearer " + userToken))
@@ -88,7 +92,8 @@ public class JourneyControllerSecurityTest {
 	
 	@Test
 	void adminEndpoint_withAdminToken_passesSecurityAndReturns404() throws Exception {
-		String userToken = tokenFor(UserRole.ADMIN);
+		UUID userId = UUID.randomUUID();
+		String userToken = tokenFor(userId,UserRole.ADMIN);
 		
 		mockMvc.perform(get("/api/admin/anything")
 							.header("Authorization", "Bearer " + userToken))
@@ -97,5 +102,24 @@ public class JourneyControllerSecurityTest {
 		verifyNoInteractions(journeyService);
 			       
 	}
+	
+	@Test
+	void getJourneyById_withValidUserToken_returns200AndJourneyBody() throws Exception {
+		UUID userId = UUID.randomUUID();
+		String userToken = tokenFor(userId,UserRole.USER);
+		
+		JourneyResponse response = new JourneyResponse();
+		response.setId(1L);
+		
+		when(journeyService.getJourneyById(1L,userId)).thenReturn(response);
+		
+		mockMvc.perform(get("/api/journeys/1")
+				.header("Authorization", "Bearer " + userToken))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(1));
+		
+		verify(journeyService).getJourneyById(1L, userId);	
+	}
+	
 	
 }
