@@ -1,5 +1,6 @@
 package com.teleprompter.teleprompter.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -51,7 +52,7 @@ public class JourneyControllerSecurityTest {
 	
 	             // --- P2.1: Unauthenticated Tests ---
 	@Test
-	void getJourneyById_withoutToken_return401Json() throws Exception{
+	void getJourneyById_withoutToken_returns401Json() throws Exception{
 		
 		mockMvc.perform(get("/api/journeys/1")) 
 		.andExpect(status().isUnauthorized())    
@@ -122,13 +123,30 @@ public class JourneyControllerSecurityTest {
 	}
 	
 	@Test
-	void adminEndpoint_withForgedPayloadEscalationToken_returns401() throws Exception{
-		
-		String[] userParts = tokenFor(UUID.randomUUID(),UserRole.USER).split("\\.");
+	void adminEndpoint_withForgedPayloadEscalationToken_returns401Json() throws Exception{
+		UUID userId = UUID.randomUUID();
+		String[] userParts = tokenFor(userId,UserRole.USER).split("\\.");
 		String[] adminParts = tokenFor(UUID.randomUUID(),UserRole.ADMIN).split("\\.");
 		
+		// Control case: same reassembly with USER's own parts must succeed (200) if i put userParts[1] 
+		String controlToken = userParts[0] + "." + userParts[1] + "." + userParts[2];
+	    assertEquals(3, controlToken.split("\\.").length);
+
+	    JourneyResponse response = new JourneyResponse();
+	    response.setId(1L);
+	    when(journeyService.getJourneyById(1L, userId)).thenReturn(response);
+
+	    mockMvc.perform(get("/api/journeys/1")
+	                    .header("Authorization", "Bearer " + controlToken))
+	           .andExpect(status().isOk())
+	           .andExpect(jsonPath("$.id").value(1));
+		
 		// Hacker swaps USER payload with ADMIN payload, keeping USER header & signature
-		String forgedToken = userParts[0] + "." + adminParts[1] + userParts[2];
+		String forgedToken = userParts[0] + "." + adminParts[1] + "." +  userParts[2];
+		
+		assertEquals(3, forgedToken.split("\\.").length); // confirming that mistake doesn't comeback
+		
+		
 		
 		mockMvc.perform(get("/api/admin/anything")
 					   .header("Authorization", "Bearer " + forgedToken))
@@ -136,7 +154,7 @@ public class JourneyControllerSecurityTest {
 		      .andExpect(jsonPath("$.status").value(401))
 		      .andExpect(jsonPath("$.message").value("Authentication is required or the token is invalid."));
 		
-		verifyNoInteractions(journeyService);
+//		verifyNoInteractions(journeyService);
 	}
 	
 }
