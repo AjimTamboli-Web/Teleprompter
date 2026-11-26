@@ -24,10 +24,13 @@ import com.teleprompter.teleprompter.dtos.DeliveryRequestResponse;
 import com.teleprompter.teleprompter.security.SecurityUtils;
 import com.teleprompter.teleprompter.service.DeliveryRequestService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
+@Tag(name = "Delivey Requests", description = "Manage parcel delivery requests and lifecycle transitions")
 @RestController
 @RequestMapping("/api/delivery-requests")
 public class DeliveryRequestController {
@@ -41,6 +44,7 @@ public class DeliveryRequestController {
 		this.requestService = service;
 	}
 
+	@Operation(summary = "Create a delivery request")
 	@PostMapping
 	public ResponseEntity<DeliveryRequestResponse> createRequest(@AuthenticationPrincipal Jwt jwt,
 														@Valid @RequestBody CreateDeliveryRequest request) {
@@ -56,6 +60,7 @@ public class DeliveryRequestController {
 
 	}
 
+	@Operation(summary = "Get delivery request by ID")
 	@GetMapping("/{id}")
 	public ResponseEntity<DeliveryRequestResponse> getRequestById(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
 
@@ -66,6 +71,7 @@ public class DeliveryRequestController {
 		return ResponseEntity.ok(response);
 	}
 
+	@Operation(summary = "Accept a pending delivery request")
 	@PostMapping("/{id}/accept")
 	public ResponseEntity<DeliveryRequestResponse> acceptRequest(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         
@@ -74,6 +80,7 @@ public class DeliveryRequestController {
 		return ResponseEntity.ok(response);
 	}
 
+	@Operation(summary = "Reject a pending delivery request")
 	@PostMapping("/{id}/reject")
 	public ResponseEntity<DeliveryRequestResponse> rejectRequest(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
 
@@ -83,6 +90,7 @@ public class DeliveryRequestController {
 		return ResponseEntity.ok(response);
 	}
 
+	@Operation(summary = "Cancel a delivery request")
 	@PostMapping("/{id}/cancel")
 	public ResponseEntity<DeliveryRequestResponse> cancelRequest(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
 
@@ -92,6 +100,7 @@ public class DeliveryRequestController {
 		return ResponseEntity.ok(response);
 	}
 
+	@Operation(summary = "List delivery requests for a journey")
 	@GetMapping
 	public ResponseEntity<Page<DeliveryRequestResponse>> getListByJourney(@RequestParam Long journeyId,
 			@AuthenticationPrincipal Jwt jwt,
@@ -109,6 +118,7 @@ public class DeliveryRequestController {
 		return ResponseEntity.ok(responsePage);
 	}
 
+	@Operation(summary = "Mark parcel as picked up")
 	@PostMapping("/{id}/pickup")
 	public ResponseEntity<DeliveryRequestResponse> pickupRequest(@PathVariable Long id,@AuthenticationPrincipal Jwt jwt){
 		 
@@ -118,6 +128,7 @@ public class DeliveryRequestController {
 		return ResponseEntity.ok(response);
 	}
 	
+	@Operation(summary = "Mark parcel as in transit")
 	@PostMapping("/{id}/in-transit")
 	public ResponseEntity<DeliveryRequestResponse> transitRequest(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt){
 
@@ -127,6 +138,7 @@ public class DeliveryRequestController {
 		return ResponseEntity.ok(response);
 	}
 	
+	@Operation(summary = "Mark parcel as delivered")
 	@PostMapping("/{id}/deliver")
 	public ResponseEntity<DeliveryRequestResponse> deliverRequest(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt){
 		
