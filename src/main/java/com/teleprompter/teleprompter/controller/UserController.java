@@ -12,8 +12,11 @@ import com.teleprompter.teleprompter.dtos.RegisterUserRequest;
 import com.teleprompter.teleprompter.dtos.UserResponse;
 import com.teleprompter.teleprompter.service.UserService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
+@Tag(name = "Users",description = "User registration and profile endpoints")
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -25,6 +28,7 @@ public class UserController {
 		this.userService = userService;
 	}
 	
+	@Operation(summary = "Register with Name,Phone no.,Email,Password")
 	@PostMapping
 	public ResponseEntity<UserResponse> registerUser(@Valid @RequestBody RegisterUserRequest request) {
 		
