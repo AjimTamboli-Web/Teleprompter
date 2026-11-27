@@ -27,10 +27,13 @@ import com.teleprompter.teleprompter.dtos.UpdateParcelRequest;
 import com.teleprompter.teleprompter.security.SecurityUtils;
 import com.teleprompter.teleprompter.service.ParcelServiceImpl;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
+@Tag(name = "Parcels", description = "Publish, search, and manage sender parcels")
 @RestController
 @RequestMapping("/api/parcels")
 public class ParcelController {
@@ -73,7 +76,7 @@ public class ParcelController {
 		return ResponseEntity.status(HttpStatus.OK).body(responseBody);
 	}
 	
-	
+	@Operation(summary = "Get all parcels info")
 	@GetMapping
 	public ResponseEntity<Page<ParcelResponse>> getAllParcels(@RequestParam(defaultValue = "0") @Min(value = 0) int page,
 															  @RequestParam(defaultValue = "10") @Min(value = 1) @Max(value = MAX_PAGE_SIZE) int size,
@@ -90,6 +93,7 @@ public class ParcelController {
 		
 	}
 	
+	@Operation(summary = "Update the parcel on perticular info")
 	@PatchMapping("/{id}")
 	public ResponseEntity<ParcelResponse> updateParcel(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt,
 													  @Valid @RequestBody UpdateParcelRequest request){
