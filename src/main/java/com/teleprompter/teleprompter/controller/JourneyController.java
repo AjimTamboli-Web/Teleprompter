@@ -25,10 +25,13 @@ import com.teleprompter.teleprompter.dtos.JourneyResponse;
 import com.teleprompter.teleprompter.security.SecurityUtils;
 import com.teleprompter.teleprompter.service.JourneyService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
+@Tag(name = "Journeys", description = "Publish, search, and manage traveler journeys")
 @RestController
 @RequestMapping("/api/journeys")
 public class JourneyController {
@@ -43,6 +46,7 @@ public class JourneyController {
 		this.journeyService = journeyService;
 	}
 
+	@Operation(summary = "Publish a new journey")
 	@PostMapping
 	public ResponseEntity<JourneyResponse> publishJourney(@AuthenticationPrincipal Jwt jwt,
 														@Valid @RequestBody CreateJourneyRequest request) {
@@ -62,6 +66,7 @@ public class JourneyController {
 
 	}
 
+	@Operation(summary = "Get journey details by ID")
 	@GetMapping("/{id}")
 	public ResponseEntity<JourneyResponse> getJourneyById(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
 
@@ -72,7 +77,7 @@ public class JourneyController {
 		return ResponseEntity.ok(responseBody);
 	}
 	
-	
+	@Operation(summary = "Search published journeys by route and date")
 	@GetMapping
 	public ResponseEntity<Page<JourneyResponse>> searchJourneys(@RequestParam Long sourceCityId,
 																@RequestParam Long destinationCityId,
@@ -88,6 +93,7 @@ public class JourneyController {
 		
 	}
 
+	@Operation(summary = "Cancel a journey and cascade-cancel its pending/accepted requests")
 	@PostMapping("/{id}/cancel")
 	public ResponseEntity<JourneyResponse> cancelJourney(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt){
 		
@@ -98,7 +104,7 @@ public class JourneyController {
 		return ResponseEntity.ok(updatedJourney);
 	}
 	
-	
+	@Operation(summary = "Start a published journey")
 	@PostMapping("/{id}/start")
 	public ResponseEntity<JourneyResponse> startJourney(@PathVariable Long id,  @AuthenticationPrincipal Jwt jwt){
 		
@@ -108,7 +114,7 @@ public class JourneyController {
 		return ResponseEntity.ok(response);
 	}
 	
-	
+	@Operation(summary = "Complete an in-progress journey")
 	@PostMapping("/{id}/complete")
 	public ResponseEntity<JourneyResponse> completeJourney(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt){
 		
