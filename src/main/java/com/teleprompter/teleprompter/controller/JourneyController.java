@@ -68,11 +68,9 @@ public class JourneyController {
 
 	@Operation(summary = "Get journey details by ID")
 	@GetMapping("/{id}")
-	public ResponseEntity<JourneyResponse> getJourneyById(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
-
-		UUID currentUserId = SecurityUtils.extractUserId(jwt);
+	public ResponseEntity<JourneyResponse> getJourneyById(@PathVariable Long id) {
 		
-		JourneyResponse responseBody = journeyService.getJourneyById(id,currentUserId);
+		JourneyResponse responseBody = journeyService.getJourneyById(id);
 
 		return ResponseEntity.ok(responseBody);
 	}
