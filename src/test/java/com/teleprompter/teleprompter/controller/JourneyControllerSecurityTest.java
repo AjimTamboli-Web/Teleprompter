@@ -112,49 +112,55 @@ public class JourneyControllerSecurityTest {
 		JourneyResponse response = new JourneyResponse();
 		response.setId(1L);
 		
-		when(journeyService.getJourneyById(1L,userId)).thenReturn(response);
+		when(journeyService.getJourneyById(1L)).thenReturn(response);
 		
 		mockMvc.perform(get("/api/journeys/1")
 				.header("Authorization", "Bearer " + userToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(1));
 		
-		verify(journeyService).getJourneyById(1L, userId);	
+		verify(journeyService).getJourneyById(1L);	
 	}
 	
 	@Test
-	void adminEndpoint_withForgedPayloadEscalationToken_returns401Json() throws Exception{
-		UUID userId = UUID.randomUUID();
-		String[] userParts = tokenFor(userId,UserRole.USER).split("\\.");
-		String[] adminParts = tokenFor(UUID.randomUUID(),UserRole.ADMIN).split("\\.");
-		
-		// Control case: same reassembly with USER's own parts must succeed (200) if i put userParts[1] 
-		String controlToken = userParts[0] + "." + userParts[1] + "." + userParts[2];
-	    assertEquals(3, controlToken.split("\\.").length);
+	void getJourneyById_withReassembledOwnToken_isAccepted() throws Exception {
+		String userToken = tokenFor(UUID.randomUUID(), UserRole.USER);
+		String[] userParts = userToken.split("\\.");
 
-	    JourneyResponse response = new JourneyResponse();
-	    response.setId(1L);
-	    when(journeyService.getJourneyById(1L, userId)).thenReturn(response);
+		String reassembledUserToken = userParts[0] + "." + userParts[1] + "." + userParts[2];
+		assertEquals(3, reassembledUserToken.split("\\.").length);
 
-	    mockMvc.perform(get("/api/journeys/1")
-	                    .header("Authorization", "Bearer " + controlToken))
-	           .andExpect(status().isOk())
-	           .andExpect(jsonPath("$.id").value(1));
-		
-		// Hacker swaps USER payload with ADMIN payload, keeping USER header & signature
-		String forgedToken = userParts[0] + "." + adminParts[1] + "." +  userParts[2];
-		
-		assertEquals(3, forgedToken.split("\\.").length); // confirming that mistake doesn't comeback
-		
-		
-		
-		mockMvc.perform(get("/api/admin/anything")
-					   .header("Authorization", "Bearer " + forgedToken))
-		      .andExpect(status().isUnauthorized())
-		      .andExpect(jsonPath("$.status").value(401))
-		      .andExpect(jsonPath("$.message").value("Authentication is required or the token is invalid."));
-		
-//		verifyNoInteractions(journeyService);
+		JourneyResponse response = new JourneyResponse();
+		response.setId(1L);
+		when(journeyService.getJourneyById(1L)).thenReturn(response);
+
+		mockMvc.perform(get("/api/journeys/1")
+						.header("Authorization", "Bearer " + reassembledUserToken))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(1));
+
+		verify(journeyService).getJourneyById(1L);
 	}
+
+	@Test
+	void adminEndpoint_withForgedPayloadEscalationToken_returns401() throws Exception {
+		String userToken = tokenFor(UUID.randomUUID(), UserRole.USER);
+		String adminToken = tokenFor(UUID.randomUUID(), UserRole.ADMIN);
+
+		String[] userParts = userToken.split("\\.");
+		String[] adminParts = adminToken.split("\\.");
+
+		String forgedToken = userParts[0] + "." + adminParts[1] + "." + userParts[2];
+		assertEquals(3, forgedToken.split("\\.").length);
+
+		mockMvc.perform(get("/api/admin/anything")
+						.header("Authorization", "Bearer " + forgedToken))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.status").value(401))
+				.andExpect(jsonPath("$.message").value("Authentication is required or the token is invalid."));
+
+		verifyNoInteractions(journeyService);
+	}
+
 	
 }
