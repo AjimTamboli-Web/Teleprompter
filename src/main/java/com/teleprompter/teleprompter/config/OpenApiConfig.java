@@ -14,21 +14,19 @@ public class OpenApiConfig {
 
 	@Bean
 	public OpenAPI peerParcelOpenApi() {
-		final String securitySchemeName = "bearerAuth";
-		
+	
 		return new OpenAPI()
 					.info(new Info()
 									.title("Peer-to-Peer Parcel Delivery API")
 									.version("1.0")
 									.description("REST API connecting travelers with senders for intercity parcel delivery."))
 					.components(new Components()
-									 .addSecuritySchemes(securitySchemeName, 
+									 .addSecuritySchemes("bearerAuth", 
 											 					new SecurityScheme()
-											 									 .name(securitySchemeName)
 											 									 .type(SecurityScheme.Type.HTTP)
 											 									 .scheme("bearer")
 											 									 .bearerFormat("JWT")))
-					.addSecurityItem(new SecurityRequirement().addList(securitySchemeName));
+					.addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
 									
 	}
 	
