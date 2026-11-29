@@ -10,6 +10,8 @@ import com.teleprompter.teleprompter.dtos.LoginRequest;
 import com.teleprompter.teleprompter.dtos.LoginResponse;
 import com.teleprompter.teleprompter.service.UserService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
@@ -24,6 +26,8 @@ public class AuthController {
 		this.userService = userService;
 	}
 	
+	@SecurityRequirements
+	@Operation(summary = "Authenticate user and issue JWT access token")
 	@PostMapping("/login")
 	public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request){
 		
