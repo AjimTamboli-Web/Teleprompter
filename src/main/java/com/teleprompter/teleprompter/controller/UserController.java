@@ -13,6 +13,7 @@ import com.teleprompter.teleprompter.dtos.UserResponse;
 import com.teleprompter.teleprompter.service.UserService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
@@ -28,7 +29,8 @@ public class UserController {
 		this.userService = userService;
 	}
 	
-	@Operation(summary = "Register with Name,Phone no.,Email,Password")
+	@SecurityRequirements
+	@Operation(summary = "Register a new user account")
 	@PostMapping
 	public ResponseEntity<UserResponse> registerUser(@Valid @RequestBody RegisterUserRequest request) {
 		
