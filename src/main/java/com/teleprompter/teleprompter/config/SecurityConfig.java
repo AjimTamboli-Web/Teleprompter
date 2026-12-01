@@ -39,7 +39,15 @@ public class SecurityConfig {
 //	Making separate secret key for jwtEncoder and jwtDecoder so both can have SecretKey.
 	@Bean
 	public SecretKey jwtSecretKey(@Value("${jwt.secret}") String base64Secret) {
-		byte[] keyBytes = Base64.getDecoder().decode(base64Secret);
+		byte[] keyBytes;
+		
+		try {
+			keyBytes = Base64.getDecoder().decode(base64Secret);
+		} catch (IllegalArgumentException ex) {
+			throw new IllegalStateException("jwt.secret must be a Base64-encoded value of at least 32 bytes.", ex);
+		}
+		
+		
 		if (keyBytes.length < 32) {
 			throw new IllegalStateException("jwt.secret must decode to at least 32 bytes (256 bits) for HS256.");
 		}
