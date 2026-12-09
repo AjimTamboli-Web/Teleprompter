@@ -3,7 +3,6 @@ package com.teleprompter.teleprompter.service;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,7 +19,6 @@ import com.teleprompter.teleprompter.entity.Parcel;
 import com.teleprompter.teleprompter.entity.User;
 import com.teleprompter.teleprompter.enums.DeliveryRequestStatus;
 import com.teleprompter.teleprompter.enums.ParcelStatus;
-import com.teleprompter.teleprompter.enums.UserStatus;
 import com.teleprompter.teleprompter.exception.BusinessRuleViolationException;
 import com.teleprompter.teleprompter.exception.ForbiddenOperationException;
 import com.teleprompter.teleprompter.exception.ResourceNotFoundException;
@@ -53,13 +51,13 @@ public class ParcelServiceImpl {
 	}
 	
 	private void verifyParcelOwner(Parcel parcel, UUID currentUserId) {
-		if(!parcel.getSender().getId().equals(currentUserId)) {
+		if(parcel.getSender().getId().equals(currentUserId)) {
 			throw new ForbiddenOperationException("Only the parcel's sender can perform this action");
 		}
 	}
 
 	@Transactional // Ensures the entire creation process runs inside a database transaction boundary
-	public ParcelResponse createParcel(UUID currentUserId,CreateParcelRequest request) {
+	public ParcelResponse createParcel(CreateParcelRequest request) {
 
 //		Same city check (Fail Fast)
 		if (Objects.equals(request.getSourceCityId(), request.getDestinationCityId())) {
@@ -67,13 +65,9 @@ public class ParcelServiceImpl {
 		}
 
 		// 1. Database Verification: Core business check before logic execution
-		User sender = userRepo.findById(currentUserId)
-				.orElseThrow(() -> new ResourceNotFoundException("User", "id", currentUserId));
+		User sender = userRepo.findById(request.getSenderId())
+				.orElseThrow(() -> new ResourceNotFoundException("User", "id", request.getSenderId()));
 
-		if(sender.getStatus() != UserStatus.ACTIVE) {
-				throw new BusinessRuleViolationException("Sender account is not eligible to create parcels.");
-		}
-		
 		City sourceCity = cityRepo.findById(request.getSourceCityId())
 				.orElseThrow(() -> new ResourceNotFoundException("City", "id", request.getSourceCityId()));
 
@@ -100,18 +94,16 @@ public class ParcelServiceImpl {
 	}
 
 	@Transactional(readOnly = true) // Tells Hibernate to skip heavy dirty-checking workflows
-	public ParcelResponse getParcelById(Long id,UUID currentUserId) {
+	public ParcelResponse getParcelById(Long id) {
 
 		if (id == null) { // if id is null then instead of NPE it passed with IllegealArgumentException
 							// immediately fail-fast
 			throw new IllegalArgumentException("Technical Failure: Search ID must not be null.");
 		}
-		
+
 		// Using direct orElseThrow functional chaining with detailed context message
 		Parcel parcel = parcelRepo.findById(id).orElseThrow(() -> new ResourceNotFoundException("Parcel", "id", id));
 
-		verifyParcelOwner(parcel, currentUserId);
-		
 		// Outbound Transformation: Return safe shaped data to the boundary
 		return parcelMap.toResponse(parcel);
 
@@ -139,12 +131,10 @@ public class ParcelServiceImpl {
 	}
 
 	@Transactional
-	public ParcelResponse updateParcel(Long id,UUID currentUserId, UpdateParcelRequest request) {
+	public ParcelResponse updateParcel(Long id, UpdateParcelRequest request) {
 
 		Parcel parcel = parcelRepo.findById(id).orElseThrow(() -> new ResourceNotFoundException("Parcel", "id", id));
 
-		verifyParcelOwner(parcel, currentUserId);
-		
 //		Status check (Only AWAITING_MATCH can be edited)
 		if (parcel.getStatus() != ParcelStatus.AWAITING_MATCH) {
 			throw new BusinessRuleViolationException("Only parcels in AWAITING_MATCH status can be modified.");
@@ -178,11 +168,11 @@ public class ParcelServiceImpl {
 	}
 
 	@Transactional
-	public ParcelResponse cancelParcel(Long id, UUID currentUserId) { // (Replacing Hard Delete with POST Cancel)
+	public ParcelResponse cancelParcel(Long id) { // (Replacing Hard Delete with POST Cancel)
 
 		Parcel parcel = parcelRepo.findById(id).orElseThrow(() -> new ResourceNotFoundException("Parcel", "id", id));
 
-		verifyParcelOwner(parcel, currentUserId);
+		// TODO: Owner Check
 
 		if (parcel.getStatus() != ParcelStatus.AWAITING_MATCH) {
 			throw new BusinessRuleViolationException("Only parcels in AWAITING_MATCH status can be cancelled.");
