@@ -106,8 +106,8 @@ public class JourneyControllerSecurityTest {
 	
 	@Test
 	void getJourneyById_withValidUserToken_returns200AndJourneyBody() throws Exception {
-		UUID userId = UUID.randomUUID();
-		String userToken = tokenFor(userId,UserRole.USER);
+		
+		String userToken = tokenFor(UUID.randomUUID(),UserRole.USER);
 		
 		JourneyResponse response = new JourneyResponse();
 		response.setId(1L);
@@ -122,25 +122,27 @@ public class JourneyControllerSecurityTest {
 		verify(journeyService).getJourneyById(1L);	
 	}
 	
-	@Test
-	void getJourneyById_withReassembledOwnToken_isAccepted() throws Exception {
-		String userToken = tokenFor(UUID.randomUUID(), UserRole.USER);
-		String[] userParts = userToken.split("\\.");
-
-		String reassembledUserToken = userParts[0] + "." + userParts[1] + "." + userParts[2];
-		assertEquals(3, reassembledUserToken.split("\\.").length);
-
-		JourneyResponse response = new JourneyResponse();
-		response.setId(1L);
-		when(journeyService.getJourneyById(1L)).thenReturn(response);
-
-		mockMvc.perform(get("/api/journeys/1")
-						.header("Authorization", "Bearer " + reassembledUserToken))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.id").value(1));
-
-		verify(journeyService).getJourneyById(1L);
-	}
+//	@Test
+//	void getJourneyById_withReassembledOwnToken_isAccepted() throws Exception {
+//		String userToken = tokenFor(UUID.randomUUID(), UserRole.USER);
+//		String[] userParts = userToken.split("\\.");
+//
+//		String reassembledUserToken = userParts[0] + "." + userParts[1] + "." + userParts[2];
+//		assertEquals(3, reassembledUserToken.split("\\.").length);
+//
+//		assertEquals(userToken, userParts[0] + "." + userParts[1] + "." + userParts[2]);
+//		
+//		JourneyResponse response = new JourneyResponse();
+//		response.setId(1L);
+//		when(journeyService.getJourneyById(1L)).thenReturn(response);
+//
+//		mockMvc.perform(get("/api/journeys/1")
+//						.header("Authorization", "Bearer " + reassembledUserToken))
+//				.andExpect(status().isOk())
+//				.andExpect(jsonPath("$.id").value(1));
+//
+//		verify(journeyService).getJourneyById(1L);
+//	}
 
 	@Test
 	void adminEndpoint_withForgedPayloadEscalationToken_returns401() throws Exception {
@@ -150,6 +152,9 @@ public class JourneyControllerSecurityTest {
 		String[] userParts = userToken.split("\\.");
 		String[] adminParts = adminToken.split("\\.");
 
+		// Proves our split + join assembly logic reproduces the original token
+		assertEquals(userToken, userParts[0] + "." + userParts[1] + "." + userParts[2]);
+		
 		String forgedToken = userParts[0] + "." + adminParts[1] + "." + userParts[2];
 		assertEquals(3, forgedToken.split("\\.").length);
 
