@@ -187,24 +187,9 @@ public class GlobalExceptionHandler {
 	}
 	
 	
-	// 405, 415 and unknown url 404 handler
-	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-	public ResponseEntity<ErrorResponse> handleMethodNotAllowed(
-	        HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
-	    return buildErrorResponse(HttpStatus.METHOD_NOT_ALLOWED, "HTTP method not supported for this endpoint.", request);
-	}
 
-	@ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-	public ResponseEntity<ErrorResponse> handleUnsupportedMediaType(
-	        HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
-	    return buildErrorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Content type is not supported. Use application/json.", request);
-	}
 
-	@ExceptionHandler(NoResourceFoundException.class)
-	public ResponseEntity<ErrorResponse> handleNoResourceFound(
-	        NoResourceFoundException ex, HttpServletRequest request) {
-	    return buildErrorResponse(HttpStatus.NOT_FOUND, "The requested resource was not found.", request);
-	}
+
 	
 	
 	
