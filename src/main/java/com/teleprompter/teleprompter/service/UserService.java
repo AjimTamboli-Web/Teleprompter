@@ -1,5 +1,7 @@
 package com.teleprompter.teleprompter.service;
 
+import java.util.UUID;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +15,7 @@ import com.teleprompter.teleprompter.entity.User;
 import com.teleprompter.teleprompter.enums.UserRole;
 import com.teleprompter.teleprompter.exception.DuplicateResourceException;
 import com.teleprompter.teleprompter.exception.InvalidCredentialsException;
+import com.teleprompter.teleprompter.exception.ResourceNotFoundException;
 import com.teleprompter.teleprompter.repository.UserRepository;
 
 @Service
@@ -81,4 +84,13 @@ public class UserService {
 
 	}
 
+		@Transactional(readOnly = true)
+		public UserResponse getCurrentUser(UUID currentUserId) {
+			User user = userRepo.findById(currentUserId)
+					.orElseThrow(() -> new ResourceNotFoundException("User", "id", currentUserId));
+
+			return userMapper.toResponse(user);
+		}
+
+	
 }
