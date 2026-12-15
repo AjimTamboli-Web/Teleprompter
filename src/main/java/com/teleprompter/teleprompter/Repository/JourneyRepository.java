@@ -1,6 +1,7 @@
 package com.teleprompter.teleprompter.repository;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -40,5 +41,7 @@ public interface JourneyRepository extends JpaRepository<Journey, Long> {
 								@Param("status") JourneyStatus status,
 								Pageable pageable);
 	
+	@EntityGraph(attributePaths = {"traveler", "sourceCity", "destinationCity"})
+	Page<Journey> findByTravelerId(UUID travelerId, Pageable pageable);
 	
 }
