@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -122,4 +123,17 @@ public class JourneyController {
 		return ResponseEntity.ok(response);
 	}
 	
+	
+
+		@Operation(summary = "List journeys published by the current user")
+		@GetMapping("/mine")
+		public ResponseEntity<Page<JourneyResponse>> getMyJourneys(
+				@AuthenticationPrincipal Jwt jwt,
+				@RequestParam(defaultValue = "0") @Min(value = 0, message = "Page index must be greater than or equal to {value}.") int page,
+				@RequestParam(defaultValue = "10") @Min(value = 1, message = "Page size must be at least {value}.") @Max(value = MAX_PAGE_SIZE, message = "Page size cannot exceed {value}.") int size) {
+			UUID currentUserId = SecurityUtils.extractUserId(jwt);
+			Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
+			return ResponseEntity.ok(journeyService.getMyJourneys(currentUserId, pageable));
+		}
+
 }
