@@ -1,4 +1,5 @@
 # Teleprompter — Peer-to-Peer Parcel Delivery Backend API
+![CI](https://github.com/AjimTamboli-Web/Teleprompter/actions/workflows/ci.yml/badge.svg)
 
 A production-oriented RESTful backend built with **Java 17** and **Spring Boot 4.1.1** that connects intercity travelers with spare luggage capacity to senders needing reliable parcel delivery. The system enforces strict finite-state lifecycles, optimistic concurrency control, stateless HS256 JWT authentication, and service-layer ownership checks (IDOR protection) across multi-party delivery workflows.
 
