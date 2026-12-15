@@ -1,5 +1,7 @@
 package com.teleprompter.teleprompter.repository;
 
+import java.util.UUID;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -15,5 +17,8 @@ public interface ParcelRepository extends JpaRepository<Parcel, Long> {
 	@EntityGraph(attributePaths = {"sender","sourceCity","destinationCity"})
 	Page<Parcel> findAll(Pageable  pageable);
 	
+	
+	@EntityGraph(attributePaths = {"sender", "sourceCity", "destinationCity"})
+	Page<Parcel> findBySenderId(UUID senderId, Pageable pageable);
 	
 }
