@@ -217,4 +217,12 @@ public class JourneyService {
 		
 		return journeyMapper.toResponse(journey);
 	}
+	
+	
+		@Transactional(readOnly = true)
+		public Page<JourneyResponse> getMyJourneys(UUID currentUserId, Pageable pageable) {
+			Page<Journey> journeyPage = journeyRepository.findByTravelerId(currentUserId, pageable);
+			return journeyPage.map(journeyMapper::toResponse);
+		}
+
 }
