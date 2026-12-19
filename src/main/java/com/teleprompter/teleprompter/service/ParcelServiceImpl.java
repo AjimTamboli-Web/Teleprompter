@@ -211,5 +211,13 @@ public class ParcelServiceImpl {
 		
 		return parcelMap.toResponse(parcel);
 	}
+	
+
+		@Transactional(readOnly = true)
+		public Page<ParcelResponse> getMyParcels(UUID currentUserId, Pageable pageable) {
+			Page<Parcel> parcelPage = parcelRepo.findBySenderId(currentUserId, pageable);
+			return parcelPage.map(parcelMap::toResponse);
+		}
+
 
 }
