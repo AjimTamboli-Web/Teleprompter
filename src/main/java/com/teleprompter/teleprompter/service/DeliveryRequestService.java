@@ -340,5 +340,13 @@ public class DeliveryRequestService {
 	}
 	
 	
+	
+		@Transactional(readOnly = true)
+		public Page<DeliveryRequestResponse> getMyDeliveryRequests(UUID currentUserId, Pageable pageable) {
+			Page<DeliveryRequest> requestPage = deliveryRequestRepo.findAllByParticipantId(currentUserId, pageable);
+			return requestPage.map(deliveryMapper::toResponse);
+		}
+
+	
 }
 
