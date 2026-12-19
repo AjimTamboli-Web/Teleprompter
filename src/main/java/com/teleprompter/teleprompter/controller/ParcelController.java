@@ -115,4 +115,16 @@ public class ParcelController {
 		ParcelResponse response = parcelService.cancelParcel(id,currentUserId);
 		return ResponseEntity.ok(response);
 	}
+	
+		@Operation(summary = "List parcels created by the current user")
+		@GetMapping("/mine")
+		public ResponseEntity<Page<ParcelResponse>> getMyParcels(
+				@AuthenticationPrincipal Jwt jwt,
+				@RequestParam(defaultValue = "0") @Min(value = 0) int page,
+				@RequestParam(defaultValue = "10") @Min(value = 1) @Max(value = MAX_PAGE_SIZE) int size) {
+			UUID currentUserId = SecurityUtils.extractUserId(jwt);
+			Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
+			return ResponseEntity.ok(parcelService.getMyParcels(currentUserId, pageable));
+		}
+
 }
