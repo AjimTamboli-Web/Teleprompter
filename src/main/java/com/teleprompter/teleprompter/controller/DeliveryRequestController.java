@@ -30,7 +30,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
-@Tag(name = "Delivey Requests", description = "Manage parcel delivery requests and lifecycle transitions")
+@Tag(name = "Delivery Requests", description = "Manage parcel delivery requests and lifecycle transitions")
 @RestController
 @RequestMapping("/api/delivery-requests")
 public class DeliveryRequestController {
@@ -147,4 +147,17 @@ public class DeliveryRequestController {
 		DeliveryRequestResponse response = requestService.deliverRequest(id, currentUserId);
 		return ResponseEntity.ok(response);
 	}
+	
+
+		@Operation(summary = "List delivery requests sent or received by the current user")
+		@GetMapping("/mine")
+		public ResponseEntity<Page<DeliveryRequestResponse>> getMyDeliveryRequests(
+				@AuthenticationPrincipal Jwt jwt,
+				@RequestParam(defaultValue = "0") @Min(value = 0) int page,
+				@RequestParam(defaultValue = "10") @Min(value = 1) @Max(MAX_PAGE_SIZE) int size) {
+			UUID currentUserId = SecurityUtils.extractUserId(jwt);
+			Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
+			return ResponseEntity.ok(requestService.getMyDeliveryRequests(currentUserId, pageable));
+		}
+
 }
