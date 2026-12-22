@@ -11,7 +11,7 @@ A production-oriented RESTful backend built with **Java 17** and **Spring Boot 4
 - **Finite-State Machines & Cascade Lifecycles:** Explicit transition tables for `JourneyStatus` and `DeliveryRequestStatus` (while `ParcelStatus` is set directly in services behind checks), with safe entity-loop cascade cancellations that reopen matched parcels when a journey is cancelled.
 - **Route Search with Stable Pagination:** Date-windowed journey search using half-open intervals (`[startOfDay, nextDayStart)`), `@EntityGraph` fetch plans on list endpoints (journey search, request list, parcel list) to reduce N+1 selects, and deterministic `ORDER BY id` tie-breakers across paginated endpoints.
 - **Optimistic Concurrency Control:** `@Version` locking on mutable entities (`Journey`, `Parcel`, `DeliveryRequest`) to prevent concurrent overbooking without holding pessimistic database locks.
-- **Consistent API Error Contract (Domain, Validation & Security):** Unified 5-field `ErrorResponse` JSON (`timestamp`, `status`, `error`, `message`, `path`) across `@RestControllerAdvice` domain/validation exceptions and Spring Security `401`/`403` handlers (framework `404`, `405`, and `415` responses still use Spring Boot's default body).
+- **Consistent API Error Contract:** Unified 5-field `ErrorResponse` JSON (`timestamp`, `status`, `error`, `message`, `path`) across domain exceptions, framework HTTP errors (`404` unknown routes, `405` method not allowed, `415` unsupported media type), and Spring Security filter-chain `401`/`403` handlers.
 - **Profile-Gated OpenAPI / Swagger UI:** Interactive Swagger UI documentation enabled only in the `dev` profile with Bearer JWT authorization support (`@SecurityRequirements` marks public auth endpoints open).
 
 ## Tech Stack
@@ -22,7 +22,7 @@ A production-oriented RESTful backend built with **Java 17** and **Spring Boot 4
 - **JSON Serialization:** Jackson 3 (`tools.jackson.databind`)
 - **API Documentation:** Springdoc OpenAPI 3 (`springdoc-openapi-starter-webmvc-ui`)
 - **Testing:** JUnit 5, Mockito, Spring Boot `@WebMvcTest` + `MockMvc`
-- **Build & Tooling:** Maven (`mvnw`), Lombok, `spring-dotenv-bom`
+- **Build & Tooling:** Maven (`mvnw`), Lombok, `springboot4-dotenv`
 
 ## Architecture & Request Lifecycle
 
@@ -60,6 +60,7 @@ sequenceDiagram
 ```
 
 ## How to Run Locally
+
 
 ### Prerequisites
 - Tested with **Java 17** and **PostgreSQL 18** running locally on port `5432`
@@ -104,6 +105,17 @@ By default, `spring.profiles.default=dev` is active, which auto-creates tables, 
 2. Register a user via `POST /api/users` and log in via `POST /api/auth/login` to obtain an `accessToken`.
 3. Click **Authorize** at the top right, paste the token, and test protected endpoints using the seeded city IDs.
 
+
+** Once the app is running in `dev` mode (which seeds 8 Indian cities on startup), open `http://localhost:8080/swagger-ui.html` and run this complete lifecycle:
+
+### 5. Try It in Two Minutes (Swagger UI Flow)  (End-to-End Flow)
+1. **Register two users** via `POST /api/users` (e.g., a traveler `alice@example.com` and a sender `bob@example.com`).
+2. **Log in as Traveler (Alice)** via `POST /api/auth/login`, copy `accessToken`, click **Authorize** at the top right, and paste the token.
+3. **Publish a Journey** via `POST /api/journeys` using seeded city IDs (e.g., `sourceCityId: 1`, `destinationCityId: 2`) and a future departure window.
+4. **Switch to Sender (Bob):** Log in as Bob, click **Authorize** -> **Logout**, paste Bob's token, and **Create a Parcel** via `POST /api/parcels` on the same route (`1 -> 2`).
+5. **Send a Delivery Request** as Bob via `POST /api/delivery-requests` linking Bob's `parcelId` and Alice's `journeyId`.
+6. **Accept & Fulfill as Traveler (Alice):** Re-authorize with Alice's token and call `POST /api/delivery-requests/{id}/accept` — observe the journey's `availableWeightCapacity` decrease and the parcel transition to `MATCHED`.
+
 ## How to Run Tests
 
 The automated test suite is self-contained and requires no running PostgreSQL instance, Docker, or `.env` file:
@@ -135,7 +147,6 @@ The automated test suite is self-contained and requires no running PostgreSQL in
 - **Database Migrations:** Currently uses `ddl-auto=update` in `dev` and `validate` in `prod`; introducing Flyway for version-controlled schema migrations is the next step.
 - **No Automatic Journey Expiration:** Journeys do not transition to an expired state automatically via a background scheduler; departure time validity is enforced when creating or accepting requests.
 - **Stale `PENDING` Requests After Journey Departure:** `PENDING` requests attached to a journey that has already moved to `IN_PROGRESS` remain `PENDING` rather than auto-expiring.
-- **Unhandled Framework Error Shapes:** Wrong HTTP method (`405`), unsupported media type (`415`), and unknown URL (`404`) responses currently use Spring Boot's default error body rather than `ErrorResponse`.
 - **Missing User Lookup & Token Revocation:** There is currently no user profile lookup endpoint (`GET /api/users/me`), and short-lived stateless tokens cannot be revoked immediately before expiry (refresh token rotation and a token blocklist are planned).
 - **Notifications, Payments & Rate Limiting:** Email/push notifications, escrow payments, handover OTP verification, and endpoint rate limiting are out of scope for V1.
 
